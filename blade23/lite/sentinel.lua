@@ -19874,36 +19874,49 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             v1360 = not tbl365[1]
           until v1360
         end
-        rotSupplier.jailBlocked=function()
-          if rotSupplier.jailCharacter then return true end
-          local character=LocalPlayer24.Character
-          if character and v1345:HasTag(character,"Jailed") then
-            rotSupplier.jailCharacter=character
+        rotSupplier.jailBlocked=function(jailedCharacter)
+          if not jailedCharacter and rotSupplier.jailCharacter then return true end
+          local character=jailedCharacter or LocalPlayer24.Character
+          if character and (jailedCharacter or v1345:HasTag(character,"Jailed")) then
+            if rotSupplier.jailCharacter~=character then
+              rotSupplier.jailCharacter=character
+              rotSupplier.jailAt=os.clock()
+            end
             return true
           end
           return false
         end
         rotSupplier.recoverJail=function()
           if not rotSupplier.jailBlocked() then return true end
-          local old=rotSupplier.jailCharacter
-          local nextReset=0
-          local stable
+          local old, nextReset, stable
           while tbl365[1] do
             local current=LocalPlayer24.Character
             local root=current and current:FindFirstChild("HumanoidRootPart")
             local hum=current and current:FindFirstChildOfClass("Humanoid")
-            if current and current~=old and root and hum and hum.Health>0 and not v1345:HasTag(current,"Jailed") then
-              stable=stable or os.clock()
-              if os.clock()-stable>=0.5 then rotSupplier.jailCharacter=nil;return true end
+            local jailed=current and v1345:HasTag(current,"Jailed")
+            if jailed and current~=rotSupplier.jailCharacter then rotSupplier.jailBlocked(current) end
+            if old~=rotSupplier.jailCharacter then
+              old=rotSupplier.jailCharacter;nextReset=0;stable=nil
+            end
+            local now=os.clock()
+            local delay=math.clamp(tonumber(rotSupplier.settings.jailResetDelay) or 0,0,20)
+            local remaining=(rotSupplier.jailAt or now)+delay-now
+            if current and current~=old and root and hum and hum.Health>0 and not jailed then
+              stable=stable or now
+              if now-stable>=0.5 then rotSupplier.jailCharacter=nil;rotSupplier.jailAt=nil;return true end
             else
               stable=nil
-              if current and (current==old or v1345:HasTag(current,"Jailed")) and os.clock()>=nextReset then
-                nextReset=os.clock()+3
+              if current and current==old and remaining<=0 and now>=nextReset then
+                nextReset=now+3
                 sResult10.clearVeil()
                 if not hum or hum.Health>0 then pcall(sResult10.kill) end
               end
             end
-            rotSupplier.status:SetText("Fornecedor: jail detectada; aguardando reset e NOVO personagem")
+            if remaining>0 then
+              rotSupplier.status:SetText(("Fornecedor: reset apos jail em %ds"):format(math.ceil(remaining)))
+            else
+              rotSupplier.status:SetText("Fornecedor: jail detectada; aguardando reset e NOVO personagem")
+            end
             task.wait(0.1)
           end
           return false -- Stop keeps the latch; restarting must finish this recovery before flying.
@@ -20174,7 +20187,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if not v1366 then
               task.wait(0.3)
             elseif v1345:HasTag(Character74, "Jailed") then
-              rotSupplier.jailCharacter=Character74
+              rotSupplier.jailBlocked(Character74)
               if not rotSupplier.recoverJail() then return nil end
             elseif v1345:HasTag(Character74, "Unconscious") or v1345:HasTag(Character74,"Knocked") then
               task.wait(0.4)
@@ -20262,7 +20275,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           -- A supplier can count its own prison event, never another receiver's event.
           if getResult26:GetPlayerFromCharacter(a1861)==LocalPlayer24 then
             rotSupplier.refreshSince=os.clock();rotSupplier.refreshPending=nil
-            rotSupplier.jailCharacter=a1861 -- Latch even if lag removes Jailed before the supplier loop polls it.
+            rotSupplier.jailBlocked(a1861) -- Preserve the original event time even if the tag disappears.
             fn693(a1861)
           end
         end))
@@ -20283,6 +20296,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
                 local lives=a1849.State.getServerValue and tonumber(a1849.State.getServerValue("Lives"))
                 if lives and lives>0 then
                   rotSupplier.jailCharacter=nil
+                  rotSupplier.jailAt=nil
                   if fn688(true) then return "teleporting" end
                   if tbl365[1] and not rotSupplier.stopped then task.wait(2) end
                 else
@@ -21283,6 +21297,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Callback=function(value) rotSupplier.settings.refreshLife=value;rotSupplier.refreshSince=os.clock();rotSupplier.saveSettings() end})
         rotBotTab:AddSlider("RotSupplierRefreshSeconds",{Text="Espera antes de perder vida",Default=tonumber(rotSupplier.settings.refreshSeconds) or 120,
           Min=15,Max=600,Rounding=0,Suffix=" s",Callback=function(value) rotSupplier.settings.refreshSeconds=value;rotSupplier.saveSettings() end})
+        rotBotTab:AddSlider("RotSupplierJailResetDelay",{Text="Tempo para reset apos jail",
+          Default=math.clamp(tonumber(rotSupplier.settings.jailResetDelay) or 0,0,20),Min=0,Max=20,Rounding=0,Suffix=" s",
+          Callback=function(value) rotSupplier.settings.jailResetDelay=value;rotSupplier.saveSettings() end})
         rotBotTab:AddButton({Text="Perder 1 vida perto de P14 (vitima)",Func=function() rotSupplier.refreshLife(true) end})
         rotBotTab:AddButton({Text="Parar Rot Bot e cancelar retomada",Func=rotSupplier.stop})
         rotBotTab:AddLabel("Tecla para parar Rot Bot"):AddKeyPicker("RotSupplierStopKey",{

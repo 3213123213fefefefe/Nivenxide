@@ -1495,22 +1495,24 @@ assert(rotDelivery.await(tx2) and v1346==2,"confirmed pending delivery is counte
     def test_rot_jail_event_does_not_count_master_or_unrelated_players(self):
         counter=self.part('        local rotQueueOnCount\n', '        local Maid9 = a1849.Maid')
         event=self.part('        Maid9:Give(v1345:GetInstanceAddedSignal("Jailed")', '        local fn694 = function()')
+        latch=self.part('        rotSupplier.jailBlocked=function(', '        rotSupplier.recoverJail=function()')
         self.run_luau(r'''
 local v1346=0;local qResult4={set=function() end};local fn692=function() end
-local rotSupplier={}
+local clock=0;local os={clock=function() return clock end};local rotSupplier={}
 local callback;local localCharacter={};local victim={};local stranger={};local LocalPlayer24={}
 local getResult26={GetPlayerFromCharacter=function(_,c) return c==localCharacter and LocalPlayer24 or {} end}
 local tbl365={true};local carrier=true;local fn670=function() return carrier end
 local v1345={GetInstanceAddedSignal=function() return {Connect=function(_,fn) callback=fn;return {} end} end}
 local Maid9={Give=function() end}
-'''+counter+event+r'''
+'''+latch+counter+event+r'''
 rotDelivery.pending={character=victim}
 callback(stranger);assert(v1346==0 and not rotDelivery.pending.jailed)
 callback(victim);assert(v1346==0 and rotDelivery.pending.jailed,"receiver event only marks its tracked transaction")
 callback(localCharacter);assert(v1346==0,"receiver being jailed is not a successful delivery")
 carrier=false;callback(stranger);assert(v1346==0,"a supplier cannot count someone else's jail")
-callback(localCharacter);callback(localCharacter);assert(v1346==1,"supplier own tag counts once")
+clock=3;callback(localCharacter);clock=4;callback(localCharacter);assert(v1346==1,"supplier own tag counts once")
 assert(rotSupplier.jailCharacter==localCharacter,"supplier jail event is latched independently of later tag removal")
+assert(rotSupplier.jailAt==3,"duplicate jail events must not restart the delay")
 ''')
 
     def test_rot_queue_resumes_stage_count_after_menu_without_using_lifetime_total(self):
@@ -2642,13 +2644,13 @@ assert(not fn702(player) and #sent==1 and armed==0,"Stop cannot arm a delivery w
 
 
     def test_supplier_jail_recovery_requires_new_healthy_character_even_after_tag_disappears_and_timeout(self):
-        recovery=self.part('        rotSupplier.jailBlocked=function()', '        local fn681 = function()')
+        recovery=self.part('        rotSupplier.jailBlocked=function(', '        local fn681 = function()')
         self.run_luau(r'''
 local clock=0;local os={clock=function() return clock end};local tbl365={true};local jail=true;local resets=0
 local root={};local hum={Health=100};local new={FindFirstChild=function() return clock>=32 and root or nil end,
  FindFirstChildOfClass=function() return hum end}
 local old={FindFirstChild=function() return root end,FindFirstChildOfClass=function() return hum end}
-local LocalPlayer24={Character=old};local rotSupplier={status={SetText=function() end}}
+local LocalPlayer24={Character=old};local rotSupplier={settings={},status={SetText=function() end}}
 local v1345={HasTag=function() return jail end}
 local sResult10={clearVeil=function() end,kill=function() resets+=1 end}
 local task={wait=function(t)
@@ -2663,6 +2665,19 @@ assert(rotSupplier.jailCharacter==nil and not rotSupplier.jailBlocked())
 LocalPlayer24.Character=old;rotSupplier.jailCharacter=old;clock=0
 task.wait=function(t) clock+=t;tbl365[1]=false end
 assert(not rotSupplier.recoverJail() and rotSupplier.jailCharacter==old)
+
+-- Start the clock on the jail event, not when the worker gets around to recovery.
+for _,delay in {0,5,20} do
+ local firstReset
+ clock=10;jail=true;LocalPlayer24.Character=old;rotSupplier.jailCharacter=nil
+ rotSupplier.settings.jailResetDelay=delay
+ rotSupplier.jailBlocked(old)
+ clock=10+math.min(delay,2);jail=false;tbl365[1]=true
+ task.wait=function(t) clock+=t end
+ sResult10.kill=function() firstReset=clock;tbl365[1]=false end
+ assert(not rotSupplier.recoverJail())
+ assert(firstReset>=10+delay and firstReset<10+delay+0.11,"reset must honor the configured wait from the jail event")
+end
 ''')
 
     def test_supplier_flight_cancels_when_jail_arrives_during_tween(self):
