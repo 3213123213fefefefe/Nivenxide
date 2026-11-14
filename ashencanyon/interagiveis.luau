@@ -95,19 +95,12 @@ end)
 hud.Parent = playerGui
 
 local signals = {}
-local trinkets = {}
 local overlays = {}
 local lastCount
 
 local function track(instance)
     if signalTypes[instance.ClassName] then
         signals[instance] = true
-    elseif instance.Name == "ID" then
-        local part = instance.Parent
-        if part and part.Parent == Workspace and part:IsA("BasePart") and part.Name == "Part" then
-            -- Gaia replica trinkets como Workspace.Part com um filho ID.
-            trinkets[part] = true
-        end
     end
 end
 
@@ -171,6 +164,12 @@ local function resolveTarget(source, isDetector, npcFolder)
         position = current.WorldPosition
     end
     while current and current ~= Workspace do
+        -- Gaia replica trinkets como Workspace.Part com um filho ID.
+        -- Confira os ancestrais para também ignorar detectores e tags do trinket.
+        if current.Parent == Workspace and current.Name == "Part"
+            and current:IsA("BasePart") and current:FindFirstChild("ID") then
+            return nil
+        end
         if current:IsA("Model") and Players:GetPlayerFromCharacter(current) then
             return nil
         end
@@ -309,13 +308,6 @@ local function refresh()
             consider(signal, not signal:IsA("Tool"))
         end
     end
-    for part in pairs(trinkets) do
-        if part.Parent == Workspace and part:FindFirstChild("ID") then
-            consider(part, false)
-        else
-            trinkets[part] = nil
-        end
-    end
     local ores = Workspace:FindFirstChild("Ores")
     if ores then
         for _, ore in ipairs(ores:GetChildren()) do
@@ -365,7 +357,6 @@ end
 local added = Workspace.DescendantAdded:Connect(track)
 local removing = Workspace.DescendantRemoving:Connect(function(instance)
     signals[instance] = nil
-    trinkets[instance] = nil
 end)
 folder.Destroying:Connect(function()
     added:Disconnect()
