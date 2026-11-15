@@ -581,6 +581,7 @@ assert(not rotSupplier.masterReady())
         flow=self.part('        local fn694 = function()', '        local fn695 = function()')
         self.run_luau(r'''
 local tbl365={true};local events={};local lives=0
+local LocalPlayer24={Character={}}
 local rotSupplier={status={SetText=function() end}}
 local a1849={State={getServerValue=function() return lives end}}
 local fn690=function() return "ferryman" end
@@ -3187,6 +3188,7 @@ assert(not fn688(true) and attempts==3 and alive==0 and not rotSupplier.rejoinin
         flow=self.part('        local fn694 = function()', '        local fn695 = function()')
         self.run_luau(r'''
 local clock=0;local os={clock=function() return clock end};local tbl365={true};local lives=0;local wipes=0;local hops=0;local polls=0
+local LocalPlayer24={Character={}}
 local rotSupplier={jailCharacter={},status={SetText=function() end}}
 local a1849={State={getServerValue=function() return lives end}}
 local fn690=function() polls+=1;assert(polls==1,"after a failed rejoin, do not return to waiting for ROT at Renova");return "ferryman" end
@@ -3210,6 +3212,112 @@ rotSupplier.routeStage=nil
 rotSupplier.stopped=false;tbl365[1]=true
 task.wait=function(dt) clock+=dt;tbl365[1]=false end
 fn694();assert(hops==0 and polls==1)
+''')
+
+    def test_supplier_local_wipe_restart_waits_for_healthy_new_character_outside_purgatory(self):
+        helper=self.part('        rotSupplier.restartWipedHere=function(lives)', '        local fn694 = function()')
+        self.run_luau(r'''
+local clock=0;local os={clock=function() return clock end};local tbl365={true};local Library9={}
+local a1849={State={}};local menu=false;local loading=false;local purgatory=false;local jailed=false
+local root={Parent={}};local hum={Health=100}
+local old={FindFirstChild=function() return root end,FindFirstChildOfClass=function() return hum end}
+local new={FindFirstChild=old.FindFirstChild,FindFirstChildOfClass=old.FindFirstChildOfClass}
+local LocalPlayer24={Character=old};local num417=99;local v1349=0;local v1346=16;local cleared=0;local removed=0
+local rotSupplier={wipeCharacter=old,jailCharacter=old,jailAt=1,refreshCharacter=old,refreshPending={},
+ refreshRequested=true,presenceMasterId=7,rejoining=true,routeStage="wipe",status={SetText=function() end}}
+local vResult6={startMenu=function() return menu end}
+local vector328={};local sResult10={onLoadingPad=function() return loading end,near=function(_,r) assert(r==150);return purgatory end,
+ clearVeil=function() cleared+=1 end}
+local v1345={HasTag=function(_,_,tag) assert(tag=="Jailed");return jailed end}
+local qResult4={remove=function(key) assert(key=="rotbot_safety_stage");removed+=1 end}
+'''+helper+r'''
+assert(not rotSupplier.restartWipedHere(3),"positive Lives on the old character is not a respawn")
+LocalPlayer24.Character=new
+assert(not rotSupplier.restartWipedHere(nil) and not rotSupplier.restartWipedHere(0))
+purgatory=true;assert(not rotSupplier.restartWipedHere(3));purgatory=false
+loading=true;assert(not rotSupplier.restartWipedHere(3));loading=false
+menu=true;assert(not rotSupplier.restartWipedHere(3));menu=false
+jailed=true;assert(not rotSupplier.restartWipedHere(3));jailed=false
+hum.Health=0;assert(not rotSupplier.restartWipedHere(3));hum.Health=100
+root.Parent=nil;assert(not rotSupplier.restartWipedHere(3));root.Parent={}
+LocalPlayer24.Character=nil;assert(not rotSupplier.restartWipedHere(3));LocalPlayer24.Character=new
+assert(not rotSupplier.restartWipedHere(3));clock=0.25
+assert(not rotSupplier.restartWipedHere(3));loading=true;assert(not rotSupplier.restartWipedHere(3));loading=false
+clock=1;assert(not rotSupplier.restartWipedHere(3),"interrupted readiness restarts the settling clock")
+clock=1.5
+tbl365[1]=false;assert(not rotSupplier.restartWipedHere(3));tbl365[1]=true
+rotSupplier.stopped=true;assert(not rotSupplier.restartWipedHere(3));rotSupplier.stopped=false
+Library9.Unloaded=true;assert(not rotSupplier.restartWipedHere(3));Library9.Unloaded=false
+a1849.State.bladeManualMenu=true;assert(not rotSupplier.restartWipedHere(3));a1849.State.bladeManualMenu=false
+assert(rotSupplier.restartWipedHere(3) and cleared==1 and removed==1)
+assert(rotSupplier.routeStage=="Santorini" and not rotSupplier.rejoining and num417==0 and v1349==nil)
+assert(not rotSupplier.jailCharacter and not rotSupplier.jailAt and not rotSupplier.refreshCharacter)
+assert(not rotSupplier.refreshPending and not rotSupplier.refreshRequested and not rotSupplier.presenceMasterId)
+assert(not rotSupplier.wipeCharacter and not rotSupplier.wipeReadyCharacter and not rotSupplier.wipeReadyAt)
+assert(v1346==16,"the cumulative ROT count is preserved")
+''')
+
+    def test_supplier_local_wipe_restarts_full_route_serially_without_resume_or_rejoin(self):
+        flow=self.part('        rotSupplier.restartWipedHere=function(lives)', '        local fn696 = function()')
+        self.run_luau(r'''
+local clock=0;local os={clock=function() return clock end};local tbl365={true}
+local lives=0;local wipes=0;local collections=0;local wipeAt=0;local spawned=false;local purgatory=true;local loading=false
+local events={};local root={Parent={}};local hum={Health=100}
+local function character() return {FindFirstChild=function() return root end,FindFirstChildOfClass=function() return hum end} end
+local LocalPlayer24={Character=character()};local num417=0;local v1349
+local rotSupplier={routeStage="collect",settings={restartWithoutRejoin=true},status={SetText=function() end}}
+local Library9={Toggles={RotSupplierResume={Value=false}}}
+local a1849={State={getServerValue=function() return lives end}}
+local vResult6={startMenu=function() return false end};local v1345={HasTag=function() return false end}
+local sResult10={onLoadingPad=function() return loading end,near=function() return purgatory end,clearVeil=function() end}
+local qResult4={remove=function() end};local vector328={};local tbl362={};local tbl363={};local vector326={}
+local fn688=function() error("local cycle must not call the rejoin or queue-resume path") end
+local fn686=function() error("local cycle must not go to menu") end
+local fn690=function()
+ collections+=1
+ if collections>2 then tbl365[1]=false;return end
+ lives=0;purgatory=true;return "ferryman"
+end
+local fn691=function() wipes+=1;wipeAt=clock;spawned=false;lives=3 end
+local fn682=function(name) table.insert(events,name);assert(not purgatory and not loading);return true end
+local fn679=function(_,name) table.insert(events,name);return true end
+local fn681=function() table.insert(events,"reset") end
+local fn683=function() table.insert(events,"travel") end
+local fn672=function() error("unexpected failed route") end
+local task={wait=function(dt)
+ clock+=dt;assert(clock<10,"the cycle must not get stuck")
+ local elapsed=clock-wipeAt
+ if elapsed>=0.5 and not spawned then LocalPlayer24.Character=character();spawned=true end
+ purgatory=elapsed<1;loading=elapsed>=1 and elapsed<1.5
+end}
+'''+flow+r'''
+fn695()
+assert(wipes==2 and collections==3)
+assert(table.concat(events,",")=="Santorini,Brom,reset,travel,Fir,Renova,Santorini,Brom,reset,travel,Fir,Renova")
+-- Stop while the new character is still in purgatory must leave the pending wipe loop.
+tbl365[1]=true;rotSupplier.routeStage="collect";collections=0
+task.wait=function(dt) clock+=dt;rotSupplier.stopped=true;tbl365[1]=false end
+assert(fn694()==nil and wipes==3 and rotSupplier.routeStage=="wipe")
+''')
+
+    def test_supplier_restart_without_rejoin_checkbox_defaults_off_and_persists(self):
+        save=self.part('        rotSupplier.saveSettings=function()', '        local fn670 = function()')
+        control=self.part('        rotBotTab:AddToggle("RotSupplierRestartWithoutRejoin"', '        rotBotTab:AddSlider("RotProximity"')
+        self.run_luau(r'''
+local saved;local writes=0;local spec
+local Library9={Toggles={RotSupplierResume={Value=false}}};local Options9={RotSupplierStopKey={Value="K"}}
+local rotSupplier={settings={jailResetDelay=5,proximity=80}}
+local qResult4={setJSON=function(key,value) assert(key=="blade23_rot_supplier");saved=table.clone(value);writes+=1 end}
+local rotBotTab={AddToggle=function(_,name,value) assert(name=="RotSupplierRestartWithoutRejoin");spec=value end}
+'''+save+control+r'''
+assert(spec.Default==false)
+spec.Callback(true)
+assert(writes==1 and saved.restartWithoutRejoin==true and saved.jailResetDelay==5 and saved.proximity==80)
+assert(saved.resume==false and saved.stopKey=="K")
+rotSupplier.settings=table.clone(saved)
+'''+control+r'''
+assert(spec.Default==true,"saved preference must restore the checkbox")
+spec.Callback(false);assert(writes==2 and saved.restartWithoutRejoin==false)
 ''')
 
     def test_supplier_resume_plays_then_restarts_full_route_and_propagates_teleport_exit(self):

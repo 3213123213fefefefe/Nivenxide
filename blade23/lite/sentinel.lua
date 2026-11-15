@@ -20279,6 +20279,34 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             fn693(a1861)
           end
         end))
+        rotSupplier.restartWipedHere=function(lives)
+          if not tbl365[1] or rotSupplier.stopped or Library9.Unloaded or a1849.State.bladeManualMenu then return false end
+          local character=LocalPlayer24.Character
+          local root=character and character:FindFirstChild("HumanoidRootPart")
+          local hum=character and character:FindFirstChildOfClass("Humanoid")
+          if not lives or lives<=0 or not character or character==rotSupplier.wipeCharacter
+            or not root or not root.Parent or not hum or hum.Health<=0
+            or vResult6.startMenu() or sResult10.onLoadingPad() or sResult10.near(vector328,150)
+            or v1345:HasTag(character,"Jailed") then
+            rotSupplier.wipeReadyCharacter=nil;rotSupplier.wipeReadyAt=nil
+            return false
+          end
+          if rotSupplier.wipeReadyCharacter~=character then
+            rotSupplier.wipeReadyCharacter=character;rotSupplier.wipeReadyAt=os.clock()
+          end
+          if os.clock()-rotSupplier.wipeReadyAt<0.5 then return false end
+          -- The existing worker restarts the entire preparation route; no new worker or teleport.
+          rotSupplier.jailCharacter=nil;rotSupplier.jailAt=nil
+          rotSupplier.refreshCharacter=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshRequested=nil
+          rotSupplier.refreshSince=os.clock();rotSupplier.presenceMasterId=nil
+          rotSupplier.wipeCharacter=nil;rotSupplier.wipeReadyCharacter=nil;rotSupplier.wipeReadyAt=nil
+          rotSupplier.rejoining=false;rotSupplier.routeStage="Santorini"
+          num417=0;v1349=nil
+          qResult4.remove("rotbot_safety_stage")
+          sResult10.clearVeil()
+          rotSupplier.status:SetText("Fornecedor: respawn confirmado; reiniciando ciclo neste servidor")
+          return true
+        end
         local fn694 = function()
           while tbl365[1] do
             local res260 = rotSupplier.routeStage=="wipe" and "ferryman" or fn690()
@@ -20286,20 +20314,30 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               return
             end
             if res260 == "ferryman" then
+              if rotSupplier.routeStage~="wipe" then
+                rotSupplier.wipeCharacter=LocalPlayer24.Character
+                rotSupplier.wipeReadyCharacter=nil;rotSupplier.wipeReadyAt=nil
+              end
               rotSupplier.routeStage="wipe"
               local lives=a1849.State.getServerValue and tonumber(a1849.State.getServerValue("Lives"))
               if not lives or lives<=0 then fn691() end
               local retryWipeAt=os.clock()+15
-              -- Stay in this phase until the new life is confirmed and rejoin succeeds.
-              -- Never fall back to waiting for ROT in Renova after a failed teleport.
+              -- Hold the wipe phase until rejoin succeeds or the opted-in local respawn is ready.
               while tbl365[1] and not rotSupplier.stopped do
                 local lives=a1849.State.getServerValue and tonumber(a1849.State.getServerValue("Lives"))
                 if lives and lives>0 then
-                  rotSupplier.jailCharacter=nil
-                  rotSupplier.jailAt=nil
-                  if fn688(true) then return "teleporting" end
-                  if tbl365[1] and not rotSupplier.stopped then task.wait(2) end
+                  if rotSupplier.settings and rotSupplier.settings.restartWithoutRejoin==true then
+                    if rotSupplier.restartWipedHere(lives) then return "restart" end
+                    rotSupplier.status:SetText("Fornecedor: aguardando sair do purgatorio e confirmar respawn")
+                    task.wait(0.25)
+                  else
+                    rotSupplier.jailCharacter=nil
+                    rotSupplier.jailAt=nil
+                    if fn688(true) then return "teleporting" end
+                    if tbl365[1] and not rotSupplier.stopped then task.wait(2) end
+                  end
                 else
+                  rotSupplier.wipeReadyCharacter=nil;rotSupplier.wipeReadyAt=nil
                   rotSupplier.status:SetText("Fornecedor: aguardando wipe concluir e vidas do novo personagem")
                   if lives==0 and os.clock()>=retryWipeAt and sResult10.near(vector328,75) then
                     fn691();retryWipeAt=os.clock()+15
@@ -20336,8 +20374,10 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             elseif stage=="Renova" then
               if fn682("Renova") then nextStage="collect" end
             elseif stage=="collect" or stage=="wipe" then
-              if fn694()=="teleporting" then return end
+              local outcome=fn694()
+              if outcome=="teleporting" then return end
               if not tbl365[1] then return end
+              if outcome=="restart" then continue end
               task.wait(0.5)
             else error("Etapa ROT desconhecida: "..tostring(stage)) end
             if not tbl365[1] then return end
@@ -21289,6 +21329,10 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if not value then qResult4.remove("rotbot_active")
             elseif tbl365[1] and not fn670() then qResult4.set("rotbot_active","true"); DResult3.setupResume() end
           end})
+        rotBotTab:AddToggle("RotSupplierRestartWithoutRejoin",{Text="Reiniciar ciclo sem relogar apos wipe",
+          Default=rotSupplier.settings.restartWithoutRejoin==true,
+          Tooltip="Espera sair do purgatorio e respawnar; refaz o caminho desde Santorini no mesmo servidor",
+          Callback=function(value) rotSupplier.settings.restartWithoutRejoin=value;rotSupplier.saveSettings() end})
         rotBotTab:AddSlider("RotProximity",{Text="ROT Proximity Check (0 desliga)",Default=tonumber(rotSupplier.settings.proximity) or 0,
           Min=0,Max=2000,Rounding=0,Suffix=" studs",Callback=function(value)
             rotSupplier.settings.proximity=value;rotSupplier.saveSettings()
