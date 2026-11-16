@@ -6633,20 +6633,25 @@ local function __entry(a1163)
       local getResult9, v486 = aResult10:Get("Players", "Workspace")
       local LocalPlayer8 = getResult9.LocalPlayer
       local replicatesignal_ = replicatesignal
+      local resetCharacter, resetAt
       local tbl145 = {
         kill = function()
-          if replicatesignal_ then
-            pcall(function()
-              replicatesignal_(LocalPlayer8.Kill)
-            end)
-            return
-          end
           local Character5 = LocalPlayer8.Character
-          if Character5 then
-            pcall(function()
-              Character5:BreakJoints()
-            end)
+          if not Character5 then return false, "personagem indisponivel" end
+          local hum=Character5:FindFirstChildOfClass("Humanoid")
+          if hum and hum.Health<=0 then return true, "aguardando respawn" end
+          -- Some executors expose replicatesignal but throw, return false, or ignore Kill.
+          -- The next caller retry may fall back on the same still-living character.
+          local stalled=resetCharacter==Character5 and os.clock()-(resetAt or 0)>=2
+          if type(replicatesignal_)=="function" and not stalled then
+            local ok,result=pcall(function() return replicatesignal_(LocalPlayer8.Kill) end)
+            if ok and result~=false then
+              if resetCharacter~=Character5 then resetCharacter=Character5;resetAt=os.clock() end
+              return true, "Kill solicitado"
+            end
           end
+          local ok,err=pcall(function() Character5:BreakJoints() end)
+          return ok, ok and "BreakJoints solicitado" or tostring(err)
         end,
         LOADING_PAD = Vector3.new(-3, -102, 141),
         LOADING_PAD_RANGE = 80,
@@ -20121,16 +20126,51 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           return fn671() ~= nil
         end
         rotSupplier.refreshLife=function(manual)
-          if Library9.Unloaded or not tbl365[1] or fn670() or rotSupplier.stopped or a1849.State.bladeManualMenu then return false end
+          if Library9.Unloaded or not tbl365[1] or fn670() or rotSupplier.stopped or a1849.State.bladeManualMenu then
+            if manual and not Library9.Unloaded then rotSupplier.status:SetText("Force reset: inicie a fornecedora ROT e saia do menu primeiro") end
+            return false
+          end
           local character=LocalPlayer24.Character
           local root=character and character:FindFirstChild("HumanoidRootPart")
           local hum=character and character:FindFirstChildOfClass("Humanoid")
-          if not root or not hum then return false end
           local now=os.clock()
+          if rotSupplier.selfWipe and now>=rotSupplier.selfWipe.deadline then
+            rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshSince=now
+            rotSupplier.status:SetText("Wipe cancelado: servidor nao confirmou a conclusao em 180s")
+            return true
+          end
+          if not root or not hum then
+            if manual then rotSupplier.status:SetText("Force reset: aguardando personagem carregar") end
+            return rotSupplier.selfWipe~=nil
+          end
           if rotSupplier.refreshCharacter~=character then
             rotSupplier.refreshCharacter=character;rotSupplier.refreshSince=now;rotSupplier.refreshPending=nil;rotSupplier.refreshRequested=nil
           end
           local lives=tonumber(a1849.State.getServerValue and a1849.State.getServerValue("Lives"))
+          if manual=="wipe" and not rotSupplier.selfWipe then
+            if rotSupplier.routeStage~="collect" or not lives or lives<=0 then
+              rotSupplier.status:SetText("Wipe: aguarde a etapa de fornecer ROT e a leitura das vidas")
+              return false
+            end
+            rotSupplier.selfWipe={deadline=now+180}
+            rotSupplier.refreshPending=nil
+          end
+          if rotSupplier.selfWipe and (not lives or lives<=0 or vResult6.startMenu() or sResult10.onLoadingPad()) then
+            rotSupplier.status:SetText("Wipe: aguardando vidas, respawn ou chegada ao purgatorio")
+            return true
+          end
+          local wipe=rotSupplier.selfWipe
+          if wipe and wipe.character and wipe.character~=character then
+            if lives>=wipe.lives then
+              wipe.waitingLifeAt=wipe.waitingLifeAt or now
+              if now-wipe.waitingLifeAt>=15 then
+                rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshSince=now
+                rotSupplier.status:SetText("Wipe cancelado: respawn sem perda de vida confirmada")
+              else rotSupplier.status:SetText("Wipe: aguardando servidor confirmar a perda de vida") end
+              return true
+            end
+            wipe.character=nil;wipe.waitingLifeAt=nil
+          end
           local pending=rotSupplier.refreshPending
           if pending then
             if not pending.confirmed and pending.lives and lives and lives<pending.lives then
@@ -20139,25 +20179,46 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             end
             if pending.confirmed or hum.Health<=0 then return true end
           end
-          if hum.Health<=0 then return false end
-          if (root.Position-rotSupplier.receiverPoint).Magnitude>20 or character:FindFirstChild("Carried") or v1345:HasTag(character,"Jailed") then
-            rotSupplier.refreshSince=now;rotSupplier.refreshRequested=nil;rotSupplier.refreshPending=nil;return false
+          if hum.Health<=0 then return rotSupplier.selfWipe~=nil end
+          if (not rotSupplier.selfWipe and (root.Position-rotSupplier.receiverPoint).Magnitude>20)
+            or character:FindFirstChild("Carried") or v1345:HasTag(character,"Jailed") then
+            rotSupplier.refreshSince=now;rotSupplier.refreshRequested=nil;rotSupplier.refreshPending=nil
+            if manual then rotSupplier.status:SetText("Force reset: fique livre perto de P14, fora do colo e da jail") end
+            return rotSupplier.selfWipe~=nil
           end
           if manual then rotSupplier.refreshRequested=true end
-          if not pending and not manual and not rotSupplier.refreshRequested and (not rotSupplier.settings.refreshLife or now-(rotSupplier.refreshSince or now)<(tonumber(rotSupplier.settings.refreshSeconds) or 120)) then return false end
+          if not rotSupplier.selfWipe and not pending and not manual and not rotSupplier.refreshRequested and (not rotSupplier.settings.refreshLife or now-(rotSupplier.refreshSince or now)<(tonumber(rotSupplier.settings.refreshSeconds) or 120)) then return false end
           if lives and lives<=0 then return false end
           rotSupplier.refreshRequested=nil
-          -- Use the same force reset as jail/combat recovery. A missing or delayed Danger/Lives
-          -- replication must not prevent the request. Retry only while this character is alive;
-          -- a changed character or confirmed life loss ends this request.
-          pending=pending or {lives=lives,nextAttempt=0}
+          pending=pending or {lives=lives,nextAttempt=0,started=now,
+            danger=rotSupplier.selfWipe~=nil or rotSupplier.settings.resetDanger==true}
           rotSupplier.refreshPending=pending
+          if wipe and not wipe.character then wipe.character=character;wipe.lives=lives end
+          if pending.danger and not v1345:HasTag(character,"Danger") and not character:FindFirstChild("Danger") then
+            if now-pending.started>=15 then
+              rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshSince=now
+              rotSupplier.status:SetText("Danger nao confirmado em 15s; reset cancelado. Verifique KeyHandler/ApplyFallDamage")
+              return true
+            end
+            if now<pending.nextAttempt then return true end
+            pending.nextAttempt=now+3
+            pending.waitingDanger=true
+            local ok,sent=pcall(function()
+              return a1849.State.fireFall and a1849.State.fireFall(2,"rot self danger")
+            end)
+            rotSupplier.status:SetText(ok and sent and "Wipe/reset: dano solicitado; aguardando Danger do servidor"
+              or "Wipe/reset: ApplyFallDamage indisponivel ou falhou; nova tentativa em 3s")
+            return true -- Never treat a local tag or a successful request as server acknowledgement.
+          end
+          if pending.waitingDanger then pending.waitingDanger=nil;pending.nextAttempt=0 end
           if now<pending.nextAttempt then return true end
           pending.nextAttempt=now+3
           rotSupplier.status:SetText("Fornecedor: force reset solicitado; aguardando resposta do servidor")
           pcall(sResult10.clearVeil)
-          local ok=pcall(sResult10.kill)
-          if not ok then rotSupplier.status:SetText("Fornecedor: force reset falhou; nova tentativa em 3 segundos") end
+          local ok,sent,why=pcall(sResult10.kill)
+          if not ok or sent==false then
+            rotSupplier.status:SetText("Fornecedor: force reset falhou; nova tentativa em 3s: "..tostring(ok and why or sent))
+          end
           return true
         end
         local fn690 = function()
@@ -20314,6 +20375,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               return
             end
             if res260 == "ferryman" then
+              rotSupplier.selfWipe=nil -- One requested wipe ends here; never wipe the next new life.
               if rotSupplier.routeStage~="wipe" then
                 rotSupplier.wipeCharacter=LocalPlayer24.Character
                 rotSupplier.wipeReadyCharacter=nil;rotSupplier.wipeReadyAt=nil
@@ -21314,6 +21376,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         rotSupplier.stop=function()
           if rotSupplier.cancelSafety then rotSupplier.cancelSafety() end
           rotSupplier.stopped=true
+          rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshRequested=nil
           qResult4.remove("rotbot_safety_stage")
           qResult4.remove("rotbot_active")
           qResult4.remove("rotbot_target")
@@ -21341,10 +21404,16 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Callback=function(value) rotSupplier.settings.refreshLife=value;rotSupplier.refreshSince=os.clock();rotSupplier.saveSettings() end})
         rotBotTab:AddSlider("RotSupplierRefreshSeconds",{Text="Espera antes de perder vida",Default=tonumber(rotSupplier.settings.refreshSeconds) or 120,
           Min=15,Max=600,Rounding=0,Suffix=" s",Callback=function(value) rotSupplier.settings.refreshSeconds=value;rotSupplier.saveSettings() end})
+        rotBotTab:AddToggle("RotSupplierResetDanger",{Text="Aplicar Danger antes de perder vida",
+          Default=rotSupplier.settings.resetDanger==true,Tooltip="Tenta dano de queda e so reseta depois de detectar Danger. Cancela se nao confirmar em 15s.",
+          Callback=function(value) rotSupplier.settings.resetDanger=value;rotSupplier.saveSettings() end})
         rotBotTab:AddSlider("RotSupplierJailResetDelay",{Text="Tempo para reset apos jail",
           Default=math.clamp(tonumber(rotSupplier.settings.jailResetDelay) or 0,0,20),Min=0,Max=20,Rounding=0,Suffix=" s",
           Callback=function(value) rotSupplier.settings.jailResetDelay=value;rotSupplier.saveSettings() end})
         rotBotTab:AddButton({Text="Perder 1 vida perto de P14 (vitima)",Func=function() rotSupplier.refreshLife(true) end})
+        rotBotTab:AddButton({Text="Wipar fornecedora (Danger + reset)",
+          Tooltip="Na etapa de fornecer ROT, tenta perder as vidas restantes. Para ao chegar ao purgatorio; Parar Rot cancela.",
+          Func=function() rotSupplier.refreshLife("wipe") end})
         rotBotTab:AddButton({Text="Parar Rot Bot e cancelar retomada",Func=rotSupplier.stop})
         rotBotTab:AddLabel("Tecla para parar Rot Bot"):AddKeyPicker("RotSupplierStopKey",{
           Default=rotSupplier.settings.stopKey or "F8",Mode="Press",Modes={"Press"},Text="Parar Rot Bot",
@@ -21365,6 +21434,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Callback = function(a1865)
             if not a1865 then
               tbl365[1] = false
+              rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshRequested=nil
               qResult4.remove("rotbot_active")
               channelResult.clearCommand()
               fn696()
@@ -22165,13 +22235,14 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           local v2480 = v2475 and v2475:GetState() and v2475:GetState().Name
           local v2481 = v2476 and v2476.CanCollide
           local v2482 = v2476 and math.floor(v2476.AssemblyLinearVelocity.Magnitude)
-          pcall(function()
+          local sent=pcall(function()
             if game.PlaceId == 3541987450 then
               res469:FireServer({ 205 + math.random() * 9 }, {})
             else
               res469:FireServer({ math.random(), a11271 }, {})
             end
           end)
+          if not sent then return false end
           return true
         end
       end

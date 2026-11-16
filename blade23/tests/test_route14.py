@@ -3401,6 +3401,141 @@ tbl365[1]=true;carrier=true;assert(not rotSupplier.refreshLife(true) and kills==
 carrier=false;lives=0;assert(not rotSupplier.refreshLife(true) and kills==2,"a wiped account follows the existing wipe path")
 ''')
 
+    def test_force_reset_falls_back_on_failed_or_ignored_signal_without_targeting_new_character(self):
+        helper=self.part('      local resetCharacter, resetAt', '      tbl145.onLoadingPad = function()')
+        self.run_luau(VEC+r'''
+local clock=0;local os={clock=function() return clock end};local signals=0;local joints=0;local behavior="throw"
+local hum={Health=100};local failJoints=false
+local function newCharacter()
+ return {FindFirstChildOfClass=function() return hum end,BreakJoints=function() joints+=1;if failJoints then error("unsupported") end end}
+end
+local LocalPlayer8={Character=newCharacter(),Kill={}}
+local replicatesignal_=function(signal)
+ assert(signal==LocalPlayer8.Kill);signals+=1
+ if behavior=="throw" then error("executor failure") end
+ if behavior=="false" then return false end
+end
+'''+helper+r'''
+assert(tbl145.kill() and signals==1 and joints==1,"signal exceptions must reach BreakJoints")
+behavior="false";assert(tbl145.kill() and joints==2,"an explicit false is a failed request")
+behavior="ignored";assert(tbl145.kill() and joints==2)
+clock=1;assert(tbl145.kill() and joints==2)
+clock=3;assert(tbl145.kill() and joints==3,"the caller retry falls back if the same character is still alive")
+LocalPlayer8.Character=newCharacter();clock=6
+assert(tbl145.kill() and joints==3,"a new character gets a fresh signal attempt")
+hum.Health=0;clock=10;local before=signals
+assert(tbl145.kill() and signals==before and joints==3,"never repeat reset on a dead character")
+hum.Health=100;replicatesignal_=nil;assert(tbl145.kill() and joints==4)
+failJoints=true;local ok,why=tbl145.kill();assert(not ok and why:find("unsupported",1,true))
+LocalPlayer8.Character=nil;assert(not tbl145.kill())
+''')
+
+    def test_supplier_self_wipe_waits_for_danger_respawn_and_each_confirmed_life_loss(self):
+        helper=self.part('        rotSupplier.refreshLife=function(', '        local fn690 = function()')
+        flow=self.part('        local fn694 = function()', '        local fn695 = function()')
+        self.run_luau(VEC+r'''
+local clock=0;local os={clock=function() return clock end};local lives=3;local danger=false;local damage=0;local kills=0
+local held=false;local loading=false;local menu=false;local status
+local root={Position=Vector3.new(100,0,0)};local hum={Health=100}
+local function newCharacter()
+ return {FindFirstChild=function(_,key) if key=="HumanoidRootPart" then return root end;if key=="Carried" then return held end end,
+ FindFirstChildOfClass=function() return hum end}
+end
+local LocalPlayer24={Character=newCharacter()};local Library9={};local tbl365={true};local fn670=function() return false end
+local rotSupplier={routeStage="collect",settings={refreshLife=false},receiverPoint=Vector3.new(0,0,0),status={SetText=function(_,value) status=value end}}
+local a1849={State={getServerValue=function() return lives end,fireFall=function(amount) assert(amount==2);damage+=1;return true end}}
+local v1345={HasTag=function(_,_,tag) return tag=="Danger" and danger end}
+local vResult6={startMenu=function() return menu end}
+local sResult10={onLoadingPad=function() return loading end,clearVeil=function() end,kill=function() assert(danger);kills+=1;return true end}
+'''+helper+r'''
+assert(rotSupplier.refreshLife("wipe") and damage==1 and kills==0)
+for i=1,20 do clock+=0.05;assert(rotSupplier.refreshLife(false)) end
+assert(damage==1 and kills==0,"wait for replicated Danger without spamming damage")
+danger=true;assert(rotSupplier.refreshLife(false) and kills==1,"confirmed Danger should reset immediately")
+hum.Health=0;clock=5;assert(rotSupplier.refreshLife(false) and kills==1)
+-- A respawn can arrive before Lives; do not kill a second character on stale values.
+LocalPlayer24.Character=newCharacter();hum.Health=100;danger=false;loading=true
+assert(rotSupplier.refreshLife(false) and damage==1);loading=false
+assert(rotSupplier.refreshLife(false) and damage==1 and kills==1)
+clock=6;lives=2;assert(rotSupplier.refreshLife(false) and damage==2)
+held=true;danger=true;assert(rotSupplier.refreshLife(false) and kills==1);held=false
+assert(rotSupplier.refreshLife(false) and kills==2)
+lives=1;assert(rotSupplier.refreshLife(false) and kills==2,"life update alone is not the next respawn")
+LocalPlayer24.Character=newCharacter();danger=false
+assert(rotSupplier.refreshLife(false) and damage==3)
+danger=true;assert(rotSupplier.refreshLife(false) and kills==3)
+lives=0;LocalPlayer24.Character=newCharacter();assert(rotSupplier.refreshLife(false) and kills==3)
+local fn690=function() return "ferryman" end
+local fn691=function() assert(rotSupplier.selfWipe==nil,"clear the explicit wipe before creating a new life");lives=3 end
+local fn688=function() return true end;local fn686=function() error("unexpected menu") end
+local task={wait=function() error("unexpected wait") end}
+'''+flow+r'''
+assert(fn694()=="teleporting" and rotSupplier.selfWipe==nil and kills==3)
+''')
+
+    def test_supplier_danger_failure_and_unconfirmed_wipe_are_bounded_and_reported(self):
+        helper=self.part('        rotSupplier.refreshLife=function(', '        local fn690 = function()')
+        stop=self.part('        rotSupplier.stop=function()', '        rotBotTab:AddLabel("Vitima:')
+        self.run_luau(VEC+r'''
+local clock=0;local os={clock=function() return clock end};local danger=false;local lives=3;local damage=0;local kills=0;local status
+local root={Position=Vector3.new(0,0,0)};local hum={Health=100}
+local function newCharacter() return {FindFirstChild=function(_,key) if key=="HumanoidRootPart" then return root end end,FindFirstChildOfClass=function() return hum end} end
+local LocalPlayer24={Character=newCharacter()};local tbl365={true};local fn670=function() return false end
+local Library9={Toggles={}};local rotSupplier={routeStage="collect",settings={resetDanger=true},receiverPoint=root.Position,status={SetText=function(_,value) status=value end}}
+local a1849={State={getServerValue=function() return lives end,fireFall=function() damage+=1;return false end}}
+local v1345={HasTag=function(_,_,tag) return tag=="Danger" and danger end}
+local vResult6={startMenu=function() return false end};local sResult10={onLoadingPad=function() return false end,
+ clearVeil=function() end,kill=function() kills+=1;return false,"reset rejected" end}
+local qResult4={remove=function() end};local queueLeave=function() end
+'''+helper+stop+r'''
+assert(rotSupplier.refreshLife("wipe") and damage==1 and kills==0 and status:find("indisponivel",1,true))
+for i=1,5 do clock=i*3;assert(rotSupplier.refreshLife(false)) end
+assert(damage==5 and kills==0 and not rotSupplier.selfWipe and not rotSupplier.refreshPending)
+assert(status:find("Danger nao confirmado",1,true))
+danger=true;assert(rotSupplier.refreshLife("wipe") and kills==1 and status:find("reset rejected",1,true))
+LocalPlayer24.Character=newCharacter();clock=16
+assert(rotSupplier.refreshLife(false) and kills==1)
+clock=31;assert(rotSupplier.refreshLife(false) and kills==1 and not rotSupplier.selfWipe)
+assert(status:find("respawn sem perda de vida",1,true))
+assert(rotSupplier.refreshLife("wipe") and kills==2)
+rotSupplier.stop();clock=35;assert(not rotSupplier.selfWipe and not rotSupplier.refreshPending)
+assert(not rotSupplier.refreshLife(false) and kills==2)
+rotSupplier.stopped=false;Library9.Unloaded=true;assert(not rotSupplier.refreshLife("wipe") and kills==2)
+Library9.Unloaded=false;a1849.State.bladeManualMenu=true;assert(not rotSupplier.refreshLife("wipe") and kills==2)
+a1849.State.bladeManualMenu=false;rotSupplier.routeStage="Brom";assert(not rotSupplier.refreshLife("wipe"))
+rotSupplier.routeStage="collect";lives=nil;assert(not rotSupplier.refreshLife("wipe"))
+''')
+
+    def test_supplier_danger_option_is_saved_and_does_not_persist_wipe_actions(self):
+        save=self.part('        rotSupplier.saveSettings=function()', '        local fn670 = function()')
+        control=self.part('        rotBotTab:AddToggle("RotSupplierResetDanger"', '        rotBotTab:AddSlider("RotSupplierJailResetDelay"')
+        self.run_luau(r'''
+local saved;local spec;local rotSupplier={settings={jailResetDelay=5},selfWipe={deadline=180},refreshPending={}}
+local Library9={Toggles={}};local Options9={}
+local qResult4={setJSON=function(_,value) saved=table.clone(value) end}
+local rotBotTab={AddToggle=function(_,name,value) assert(name=="RotSupplierResetDanger");spec=value end}
+'''+save+control+r'''
+assert(not spec.Default);spec.Callback(true)
+assert(saved.resetDanger==true and saved.jailResetDelay==5 and not saved.selfWipe and not saved.refreshPending)
+rotSupplier.settings=saved
+'''+control+r'''
+assert(spec.Default==true);spec.Callback(false);assert(saved.resetDanger==false)
+''')
+
+    def test_fire_fall_reports_request_failure_instead_of_success(self):
+        helper=self.part('        a11260.State.fireFall = function(', '\n        end')+'\n        end\n'
+        self.run_luau(r'''
+local remote;local fail=true;local requests=0;local diagnostics=0
+local fn1108=function() return remote end
+local a11260={State={}};local LocalPlayer33={};local tick=function() return 1 end
+local game={PlaceId=5208655184};local task={spawn=function() diagnostics+=1 end}
+'''+helper+r'''
+assert(not a11260.State.fireFall(2,"test") and diagnostics==0)
+remote={FireServer=function(_,payload) assert(payload[2]==2);requests+=1;if fail then error("remote rejected") end end}
+assert(not a11260.State.fireFall(2,"test") and requests==1 and diagnostics==0)
+fail=false;assert(a11260.State.fireFall(2,"test") and requests==2)
+''')
+
     def test_rot_selector_refreshes_before_start_without_requiring_mode23(self):
         refresh=self.part('        local function rotRefreshPlayers()', '        local function rotCollectSelected()')
         worker=self.part('        local rotWalkElapsed = 0', '        rotSupplier.stop=function()')
