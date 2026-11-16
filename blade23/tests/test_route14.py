@@ -3534,6 +3534,96 @@ assert(not a11260.State.fireFall(2,"test") and diagnostics==0)
 remote={FireServer=function(_,payload) assert(payload[2]==2);requests+=1;if fail then error("remote rejected") end end}
 assert(not a11260.State.fireFall(2,"test") and requests==1 and diagnostics==0)
 fail=false;assert(a11260.State.fireFall(2,"test") and requests==2)
+a11260.State.rotSupplierNoFall=true
+assert(not a11260.State.fireFall(2,"test") and requests==2,"preparation protection also rejects intentional damage before Desert 5")
+a11260.State.rotSupplierNoFall=false
+assert(a11260.State.fireFall(2,"test") and requests==3,"intentional damage remains available after the final spawn")
+''')
+
+    def test_rot_preparation_fall_guard_survives_expired_leases_respawn_and_bypass_windows(self):
+        hook=self.part('          local fn381 = function(', '          v636 = hookfunction(')
+        self.run_luau(r'''
+local clock=0;local tick=function() return clock end;local typeof=type;local forwarded=0
+local v636=function() forwarded+=1;return "sent" end
+local a1544={State={rotSupplierNoFall=true,noFallUntil=8}}
+local Toggles6={NoFall={Value=false}};local Options6={};local game={PlaceId=5208655184};local num163=3541987450
+local remotes={};local handler={FindFirstChild=function(_,name) if name=="Remotes" then return remotes end end}
+local function character() return {FindFirstChild=function(_,name) if name=="CharacterHandler" then return handler end end} end
+local LocalPlayer13={Character=character()};local fall={Parent=remotes};local foreign={Parent={}}
+'''+hook+r'''
+assert(fn381(fall,{0.2,2},{})==nil and forwarded==0)
+clock=600;a1544.State.noFallUntil=0
+assert(fn381(fall,{0.2,2},{})==nil and forwarded==0,"travel protection must not expire during slow quests")
+a1544.State.fallDamageBypassUntil=clock+10;a1544.State.scroomNoFallOverride=true
+assert(fn381(fall,{0.2,2},{})==nil and forwarded==0,"old intentional-damage windows must not open a preparation gap")
+remotes={};fall={Parent=remotes};LocalPlayer13.Character=character()
+assert(fn381(fall,{0.2,2},{})==nil and forwarded==0,"the guard follows the current respawn's remotes")
+assert(fn381(foreign,{0.2,2},{})=="sent" and forwarded==1)
+assert(fn381(fall,{choice="Yes."})=="sent" and forwarded==2,"spawn/quest dialogue must remain available")
+a1544.State.rotSupplierNoFall=false
+assert(fn381(fall,{0.2,2},{})=="sent" and forwarded==3,"ROT damage works after the final spawn")
+a1544.State.scroomNoFallOverride=false;a1544.State.fallDamageBypassUntil=0;Toggles6.NoFall.Value=true
+assert(fn381(fall,{0.2,2},{})==nil and forwarded==3,"release preserves the user's separate NoFall setting")
+a1544.State.fallDamageBypassUntil=clock+0.5
+assert(fn381(fall,{0.2,2},{})=="sent" and forwarded==4,"the usual intentional damage bypass remains functional")
+''')
+
+    def test_rot_fall_guard_covers_quests_and_failed_final_spawn_then_rearms_for_next_cycle(self):
+        route=self.part('        local fn695 = function()', '        local fn696 = function()')
+        cleanup=self.part('        local fn696 = function()', '        a1849.Maid:Give(function()\n          tbl365[1] = false')
+        self.run_luau(r'''
+local a1849={State={}};local tbl365={true};local tbl366={false};local rotSupplier={};local calls={};local attempts=0;local cycles=0
+local fn682=function(name)
+ assert(a1849.State.rotSupplierNoFall,"both inn dialogues/resets need protection")
+ calls[#calls+1]=name
+ a1849.State.noFallUntil=0 -- The inn's old temporary lease may end here.
+ if name=="Renova" then attempts+=1;return attempts>1 end
+ return true
+end
+local fn679=function(_,name) assert(a1849.State.rotSupplierNoFall);calls[#calls+1]=name;return true end
+local fn681=function() assert(a1849.State.rotSupplierNoFall);calls[#calls+1]="reset" end
+local fn683=function() assert(a1849.State.rotSupplierNoFall);calls[#calls+1]="travel" end
+local fn694=function()
+ assert(not a1849.State.rotSupplierNoFall,"release only after the final inn succeeds")
+ cycles+=1
+ if cycles==1 then rotSupplier.routeStage="Santorini";return "restart" end
+ return "teleporting"
+end
+local fn672=function() assert(a1849.State.rotSupplierNoFall) end
+local tbl362={};local tbl363={};local vector326={}
+local task={wait=function() assert(a1849.State.rotSupplierNoFall,"a failed inn must retain protection through its retry delay") end}
+'''+route+cleanup+r'''
+fn695()
+assert(cycles==2 and attempts==3)
+assert(table.concat(calls,",")=="Santorini,Brom,reset,travel,Fir,Renova,Renova,Santorini,Brom,reset,travel,Fir,Renova")
+-- Cleanup must release the new guard even when no temporary flight is active.
+a1849.State.rotSupplierNoFall=true;fn696();assert(a1849.State.rotSupplierNoFall==false)
+-- A route error retains protection until its owner runs the same cleanup.
+rotSupplier.routeStage="Fir";fn679=function() error("dialogue unavailable") end
+assert(not pcall(fn695) and a1849.State.rotSupplierNoFall)
+fn696();assert(a1849.State.rotSupplierNoFall==false)
+''')
+
+    def test_rot_fall_guard_is_ready_before_play_and_does_not_protect_receivers(self):
+        toggle=self.part('        rotHidden:AddToggle("RotBotEnabled", {', '        a1849.State.rotWorkerRunning=')
+        self.run_luau(r'''
+local callback;local carrier=false;local jobs={};local tbl365={false};local Options9={}
+local a1849={State={}};local rotSupplier={status={SetText=function() end}}
+local qResult4={set=function() end,remove=function() end};local DResult3={};local fn670=function() return carrier end
+local fn672=function() end;local iResult6={blatant=function() return "" end}
+local channelResult={clearCommand=function() end}
+local fn696=function() a1849.State.rotSupplierNoFall=false end
+local Library9={Toggles={BlatantMode={Value=true},RotSupplierResume={Value=false}},Options={}}
+local rotHidden={AddToggle=function(_,_,spec) callback=spec.Callback end}
+local task={spawn=function(fn) jobs[#jobs+1]=fn end}
+'''+toggle+r'''
+callback(true)
+assert(a1849.State.rotSupplierNoFall and #jobs==1,"guard must be set before the queued worker/Play starts")
+callback(false);assert(not a1849.State.rotSupplierNoFall)
+rotSupplier.routeStage="Fir";callback(true);assert(a1849.State.rotSupplierNoFall,"a safety resume before the final spawn is protected")
+callback(false);rotSupplier.routeStage="collect";callback(true);assert(not a1849.State.rotSupplierNoFall)
+callback(false);carrier=true;rotSupplier.routeStage=nil;callback(true)
+assert(not a1849.State.rotSupplierNoFall,"receiver accounts must not acquire the supplier guard")
 ''')
 
     def test_rot_selector_refreshes_before_start_without_requiring_mode23(self):
@@ -3600,6 +3690,7 @@ rotSupplier.pauseForProximity("Enemy");step();rotSupplier.cancelSafety();menu=fa
         route=self.part('        local fn695 = function()', '        local fn696 = function()')
         self.run_luau(r'''
 local tbl365={true};local rotSupplier={routeStage="Fir"};local calls={}
+local a1849={State={}}
 local fn679=function(_,name) calls[#calls+1]=name;return true end
 local fn682=function(name) calls[#calls+1]=name;return true end
 local fn681=function() error("already completed reset") end;local fn683=function() error("already completed travel") end

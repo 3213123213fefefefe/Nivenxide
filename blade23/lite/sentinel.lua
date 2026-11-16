@@ -7704,14 +7704,16 @@ local function __entry(a1163)
             local Character19 = LocalPlayer13.Character
             local v656 = Character19 and Character19:FindFirstChild("CharacterHandler")
             local v657 = v656 and v656:FindFirstChild("Remotes")
+            local rotTravelNoFall=a1544.State.rotSupplierNoFall==true
             if
-              (Toggles6.NoFall and Toggles6.NoFall.Value or a1544.State.noFallUntil and tick() < a1544.State.noFallUntil)
+              (rotTravelNoFall or Toggles6.NoFall and Toggles6.NoFall.Value or a1544.State.noFallUntil and tick() < a1544.State.noFallUntil)
               and v657
               and a1551.Parent == v657
               and #tbl203 == 2
               and typeof(tbl203[2]) == "table"
-              and not (a1544.State and a1544.State.fallDamageBypassUntil and tick() < a1544.State.fallDamageBypassUntil)
-              and not (a1544.State and a1544.State.scroomNoFallOverride)
+              and (rotTravelNoFall or (
+                not (a1544.State.fallDamageBypassUntil and tick() < a1544.State.fallDamageBypassUntil)
+                and not a1544.State.scroomNoFallOverride))
             then
               return
             end
@@ -20375,6 +20377,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               return
             end
             if res260 == "ferryman" then
+              a1849.State.rotSupplierNoFall=true -- Protect the new character throughout the next preparation cycle.
               rotSupplier.selfWipe=nil -- One requested wipe ends here; never wipe the next new life.
               if rotSupplier.routeStage~="wipe" then
                 rotSupplier.wipeCharacter=LocalPlayer24.Character
@@ -20421,6 +20424,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         local fn695 = function()
           while tbl365[1] do
             local stage=rotSupplier.routeStage or "Santorini"
+            -- Independent of expiring noFallUntil leases and the user's NoFall checkbox.
+            -- collect is reached only after setInn(Renova / Desert 5) succeeds.
+            a1849.State.rotSupplierNoFall=stage~="collect"
             local nextStage
             if stage=="Santorini" then
               if fn682("Santorini") then nextStage="Brom" end
@@ -20451,6 +20457,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           end
         end
         local fn696 = function()
+          a1849.State.rotSupplierNoFall=false
           if not tbl366[1] then
             return
           end
@@ -21454,6 +21461,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if tbl365[1] then
               return
             end
+            -- Set before Play/respawn and before the route worker gets its first frame.
+            a1849.State.rotSupplierNoFall=not fn670() and rotSupplier.routeStage~="collect"
             tbl365[1] = true
             rotSupplier.stopped=false
             rotSupplier.rejoining=false
@@ -22221,6 +22230,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           return v2436
         end
         a11260.State.fireFall = function(a11271, a2393)
+          if a11260.State.rotSupplierNoFall then return false end
           local res469 = fn1108()
           if not res469 then
             return false
