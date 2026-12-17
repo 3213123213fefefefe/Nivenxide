@@ -420,23 +420,23 @@ __L3.bladeAttack=function(done)
   assert(tbl308[1].bladeFistDamage==0,"ordinary punches do not count toward charged damage")
  else
   fistCalls+=1;assert(tbl308[1].bladeDamage==6704)
-  for i=1,38 do setHP(200);setHP(192) end
+  for i=1,75 do setHP(200);setHP(192) end
  end
  assert(done());combat=false
 end
 '''+farm+r'''
 assert(__L3.bladeXPShriekers())
-assert(swordCalls==1 and fistCalls==1 and unlockCalls==1 and tbl308[1].bladeUnlockHits==3 and tbl308[1].bladeDamage==6704 and tbl308[1].bladeFistDamage==304)
+assert(swordCalls==1 and fistCalls==1 and unlockCalls==1 and tbl308[1].bladeUnlockHits==3 and tbl308[1].bladeDamage==6704 and tbl308[1].bladeFistDamage==600)
 assert(not __L3.bladeCounting and not __L3.bladeCombatMode)
 for _,e in listeners do assert(not e.on,"HP listener leak") end
 -- Resumed sword-complete runs only need remaining fist XP, retaining the sword count.
 setHP(200);tbl308[1]={bladeDamage=6704,bladeFistDamage=144};listeners={};swordCalls=0;fistCalls=0
 __L3.bladeAttack=function(done)
  combat=true;assert(__L3.bladeCombatMode=="fist");__L3.bladeCounting=true;fistCalls+=1
- for i=1,20 do setHP(200);setHP(192) end
+ for i=1,57 do setHP(200);setHP(192) end
  assert(done());combat=false
 end
-assert(__L3.bladeXPShriekers());assert(tbl308[1].bladeFistDamage==304 and swordCalls==0 and fistCalls==1)
+assert(__L3.bladeXPShriekers());assert(tbl308[1].bladeFistDamage==600 and swordCalls==0 and fistCalls==1)
 -- Interrupted unlock resumes from two confirmed ordinary hits instead of restarting from zero.
 setHP(200);tbl308[1]={bladeDamage=6704,bladeFistDamage=0,bladeUnlockHits=2};listeners={}
 local plainRemaining=0
@@ -447,7 +447,7 @@ __L3.bladeAttack=function(done)
   assert(tbl308[1].bladeUnlockHits==3)
  else
   assert(__L3.bladeCombatMode=="fist")
-  for i=1,38 do setHP(200);setHP(192) end
+  for i=1,75 do setHP(200);setHP(192) end
  end
  assert(done());combat=false
 end
@@ -701,7 +701,7 @@ assert(__L3.bladeXPShriekers()==4,"seven mobs appear at t=1; enter at t=4, not a
     def test_training_waits_fifteen_seconds_counts_paid_skills_and_never_buys_fourth(self):
         training=self.part('__L3.bladeTrainingCount=function', '__L3.bladeStep=function')
         self.run_luau(VEC+r'''
-local __L3={};local __L2={fn502=function(skills) return skills end,tbl279={"a","b","c"}}
+local __L3={bladeRecoverGround=function() return true end,};local __L2={fn502=function(skills) return skills end,tbl279={"a","b","c"}}
 local tbl271={"Pommel Strike","Action Surge","Plate Training","MercenaryCarry"}
 local tbl303={true};local tbl308={{}};local LocalPlayer21={Character={}}
 local clock=0;local os={clock=function() return clock end};local silver=0;local pendingAt
@@ -1050,7 +1050,7 @@ assert(not __L2.fn512(app,nil))
 
     def test_server_ally_selector_keeps_saved_offline_ids_and_refreshes_without_erasing(self):
         refresh=self.part('local alliesUpdating=false', '        local toggleFriend')
-        ui=self.part('alliesUpdating=true -- AddDropdown', '        local addLeftGroupboxResult17')
+        ui=self.part('alliesUpdating=true -- AddDropdown', '        local allyBox=')
         self.run_luau(r'''
 local res464={[42]="Offline"};local Options17={};local saved;local events={};local self={UserId=1,Name="Self"};local alice={UserId=10,Name="Alice"}
 local LocalPlayer33=self;local players={self,alice}
@@ -1058,14 +1058,15 @@ local signal={Connect=function(_,fn) table.insert(events,fn);return {} end}
 local getResult42={GetPlayers=function() return players end,PlayerAdded=signal,PlayerRemoving=signal}
 local fn1094=function(value) saved=table.clone(value) end
 local task={defer=function(fn) fn() end}
-local group={AddLabel=function() end,AddButton=function() end}
+local group={SetVisible=function() end,AddLabel=function() end,AddButton=function() end}
 function group:AddDropdown(name,settings)
  local option={Value={},SetValues=function(obj,values) obj.Values=values end}
  function option:SetValue(value) self.Value=value;settings.Callback(value) end
  Options17[name]=option;settings.Callback(settings.Default)
 end
-local a11260={State={},Tabs={Blade23={AddRightGroupbox=function() return group end}},Maid={Give=function() end},SaveManager={SetIgnoreIndexes=function() end}}
+local a11260={State={},Tabs={Allies={AddRightGroupbox=function() return group end}},Maid={Give=function() end},SaveManager={SetIgnoreIndexes=function() end}}
 '''+refresh+ui+r'''
+fn1104()
 assert(res464[42]=="Offline","constructing dropdown must not erase saved friends")
 assert(Options17.ServerAllies.Value["Offline [42]"])
 a11260.State.loadingConfig=true
@@ -1093,7 +1094,7 @@ Options8.ProgKheiProximity.Value=0;assert(__L3.bladeThreatDistance()==0)
 
 
     def test_menu_pause_waits_for_old_worker_and_manual_play_preserving_progress(self):
-        pause=self.part('__L3.bladePauseForMenu=function(reason)', '        -- Shared safety exit used by termination')
+        pause=self.part('__L3.bladeRestoreXPWait=function(pause)', '        -- Shared safety exit used by termination')
         self.run_luau(r'''
 local __L3={kheiAllowed=function() return true end,bladeCoreRunning=true,progStatusLabel={SetText=function() end},bladeLand=function() end}
 local tbl303={true};local tbl307={};local tbl308={};local Toggles8={};local game={JobId="job",PlaceId=1};local num274=2
@@ -1257,6 +1258,7 @@ local function encode(x)
 end
 local dataByJSON,disk={},{};local writes=0;local warnings=0
 local http={JSONEncode=function(_,data) local json=encode(data);dataByJSON[json]=clone(data);return json end,JSONDecode=function(_,json) assert(dataByJSON[json],"bad json");return clone(dataByJSON[json]) end}
+local task={wait=function() end}
 local game={GetService=function(_,name) if name=="Players" then return {LocalPlayer={UserId=123}} end;return http end}
 local warn=function() warnings+=1 end
 local isfile=function(path) return disk[path]~=nil end;local readfile=function(path) return disk[path] end
@@ -1910,7 +1912,7 @@ end
 """+collect+r"""
 rotCollectSelected();assert(picked[1]=="Near" and delivered[1]=="Near" and walks==0,"near downed alt takes priority over return to P14")
 -- A failed nearest pickup yields the next attempt to another ready target.
-failPickup=true;rotCollectSelected();assert(rotPickupRetry[near.Character]==12)
+failPickup=true;rotCollectSelected();assert(rotPickupRetry[near.Character]==10.5)
 failPickup=false;rotCollectSelected();assert(delivered[2]=="Far" and walks==1)
 -- With no ready victim, return to P14 so suppliers can see the receiver again.
 for _,p in players do p.Character.tags.Unconscious=false end
@@ -2166,7 +2168,7 @@ assert(not pcall(__L3.bladeSelectStart,"unknown stage"))
 local __L3={bladeSetupReady=true,num326=-math.huge,progStatusLabel={SetText=function() end}}
 local tbl303={false};local selected=0;local started=0;local value="7 - Draug e Ultra (Jagen)";local fail=false
 local Options8={ProgStartPhase={Value=value,SetValue=function(self,v) self.Value=v end}}
-local a1723={};local iResult5={allow=function() return true end};local tick=function() return 10 end
+local a1723={State={}};local iResult5={allow=function() return true end};local tick=function() return 10 end
 __L3.bladeSelectStart=function(v) assert(v==value);selected+=1;return true end
 __L3.fn648=function() started+=1;if fail then error("missing capability") end;tbl303[1]=true end
 local fn535=function() end;local fn534=function() end;local v1009=function() tbl303[1]=false end
@@ -2637,8 +2639,8 @@ assert(fn702(player) and #sent==1 and armed==1 and rotCarriedCharacter==characte
 clock=0;grabbing=false;sent={};armed=0;held=true
 assert(not fn702(player) and #sent==0,"do not interfere with a victim already held before our attempt")
 clock=0;held=false;sent={};onWait=function() end
-assert(not fn702(player) and #sent==3 and armed==0)
-for i=2,#sent do assert(sent[i]-sent[i-1]>=1.59,"retry must allow high-ping replication before resending Carry") end
+assert(not fn702(player) and #sent==4 and armed==0)
+for i=2,#sent do assert(sent[i]-sent[i-1]>=0.89,"retry must allow high-ping replication before resending Carry") end
 clock=0;sent={};onWait=function() active=false end
 assert(not fn702(player) and #sent==1 and armed==0,"Stop cannot arm a delivery while waiting for acknowledgement")
 ''')
@@ -3325,7 +3327,7 @@ spec.Callback(false);assert(writes==2 and saved.restartWithoutRejoin==false)
         route=self.part('        local fn695 = function()', '        local fn696 = function()')
         self.run_luau(r'''
 local clock=0;local os={clock=function() return clock end};local tbl365={true};local menu=true;local clicks=0;local events={}
-local a1849={State={}};local rotSupplier={status={SetText=function() end}}
+local a1849={State={}};local rotSupplier={applyRendering=function() end,status={SetText=function() end}}
 local sResult10={root=function() return clock>=1.5 and {} or nil end}
 local vResult6={startMenu=function() return menu end,clickPlay=function() clicks+=1 end}
 local task={wait=function(dt) clock+=dt;if clock>=1 then menu=nil end;assert(clock<5) end}
@@ -3475,7 +3477,7 @@ assert(fn694()=="teleporting" and rotSupplier.selfWipe==nil and kills==3)
 
     def test_supplier_danger_failure_and_unconfirmed_wipe_are_bounded_and_reported(self):
         helper=self.part('        rotSupplier.refreshLife=function(', '        local fn690 = function()')
-        stop=self.part('        rotSupplier.stop=function()', '        rotBotTab:AddLabel("Vitima:')
+        stop=self.part('        rotSupplier.stop=function()', '        rotSupplier.applyRendering=function()')
         self.run_luau(VEC+r'''
 local clock=0;local os={clock=function() return clock end};local danger=false;local lives=3;local damage=0;local kills=0;local status
 local root={Position=Vector3.new(0,0,0)};local hum={Health=100}
@@ -3608,7 +3610,7 @@ fn696();assert(a1849.State.rotSupplierNoFall==false)
         toggle=self.part('        rotHidden:AddToggle("RotBotEnabled", {', '        a1849.State.rotWorkerRunning=')
         self.run_luau(r'''
 local callback;local carrier=false;local jobs={};local tbl365={false};local Options9={}
-local a1849={State={}};local rotSupplier={status={SetText=function() end}}
+local a1849={State={}};local rotSupplier={applyRendering=function() end,status={SetText=function() end}}
 local qResult4={set=function() end,remove=function() end};local DResult3={};local fn670=function() return carrier end
 local fn672=function() end;local iResult6={blatant=function() return "" end}
 local channelResult={clearCommand=function() end}

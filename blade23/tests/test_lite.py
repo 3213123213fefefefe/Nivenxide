@@ -49,6 +49,7 @@ for name in EXCLUDED:
     setattr(LiteRouteTests,name,None)
 
 class LiteSpecificTests(unittest.TestCase):
+    part=baseline.RouteTests.part
     run_luau=baseline.RouteTests.run_luau
 
     @classmethod
@@ -132,7 +133,9 @@ end
 local Settings={AddLeftGroupbox=function() return box end}
 local a11542={Maid={Give=function(_,v) if type(v)=="function" then table.insert(cleanup,v) end end}}
 local task={defer=function(fn) deferred=fn end}
-'''+code+r'''
+local game={GetService=function() return aResult38.RunService end}
+local tbl44={cache={}}
+'''+self.part('    local fn59 = function()', '    local fn60 = function()')+code+r'''
 deferred();assert(caps[#caps]==20 and renders[#renders] and rendering.QualityLevel=="low")
 callbacks.out();assert(caps[#caps]==15 and not renders[#renders])
 local count=#caps;callbacks.out();assert(#caps==count,"no repeated writes without a change")
@@ -235,7 +238,7 @@ control("Dropdown","ServerAllies",{Default={},Values={},Multi=true},true)
 control("Toggle","RotBotEnabled",{Default=false},true)
 control("Toggle","RotReceiverQueue",{Default=false},true)
 local theme={BuiltInThemes={},SetLibrary=function() end,SetFolder=function() end,ApplyToGroupbox=function() end}
-local modules={D=resume,q=store,a=services,e={},x={setConfig=function() end},d={new=maid},
+local modules={u={set=function() end,render=function() end},D=resume,q=store,a=services,e={},x={setConfig=function() end},d={new=maid},
  c={CACHE="sentinel/.cache",KEYBINDS="sentinel/.cache/blade23_lite_keybinds.json",ensureFor=function() end}}
 local tbl44={cache={}};for key,value in modules do tbl44[key]=function() return value end end
 local legacy="sentinel/.cache/blade23_settings_123.json"

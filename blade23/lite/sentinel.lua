@@ -6852,7 +6852,7 @@ local function __entry(a1163)
       local tbl149 = {}
       local num110 = 60
       local num111 = 30
-      local num112 = 240
+      local num112 = 60
       local v498
       local tbl150 = {}
       local num113 = 0
@@ -6884,20 +6884,28 @@ local function __entry(a1163)
         end
         return v499
       end
+      local renderOwners={}
+      local lastRender
+      tbl149.applyRender=function()
+        local enabled=num113>0 or next(renderOwners)==nil
+        if lastRender==enabled then return end
+        local ok=pcall(function() game:GetService("RunService"):Set3dRenderingEnabled(enabled) end)
+        if ok then lastRender=enabled end
+      end
+      tbl149.render=function(owner,enabled)
+        renderOwners[owner]=enabled==false or nil
+        tbl149.applyRender()
+      end
       local fn304 = function()
-        if not setfpscap_ then
-          return
-        end
+        tbl149.applyRender()
+        if not setfpscap_ then return end
         local res121 = fn303()
-        if res121 then
-          if v498 == nil then
-            local res122 = fn302()
-            v498 = res122 and res122 >= num111 and res122 or num110
-          end
-          pcall(setfpscap_, num113 > 0 and num112 or res121)
+        if res121 or num113>0 then
+          if v498==nil then v498=fn302() or num110 end
+          pcall(setfpscap_,num113>0 and math.max(num112,res121 or v498) or res121)
         elseif v498 then
-          pcall(setfpscap_, v498)
-          v498 = nil
+          pcall(setfpscap_,v498)
+          v498=nil
         end
       end
       tbl149.set = function(a1448, a2149)
@@ -8047,7 +8055,7 @@ local function __entry(a1163)
       end
       local fn395 = function(a1562)
         pcall(function()
-          v669:Set3dRenderingEnabled(a1562)
+          tbl44.u().render("background",a1562)
         end)
       end
       tbl205.setHdMode = function(a1563)
@@ -11006,10 +11014,11 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         return nil
       end
       local tbl256 = { Ria = "A room, please.", Orodin = "May I reserve a room?", Esterina = "Yes.", Innkeeper = "Yes." }
-      tbl252.safeInnPosition = function(character, keeperRoot)
+      tbl252.safeInnPosition = function(character, keeperRoot, maxDrop)
         local root=character and character:FindFirstChild("HumanoidRootPart")
         local hum=character and character:FindFirstChildOfClass("Humanoid")
         if not root or not hum or not keeperRoot then return nil end
+        maxDrop=math.clamp(tonumber(maxDrop) or 6,6,30)
         local excluded={character}
         for _,name in {"NPCs","Live"} do
           local folder=v917:FindFirstChild(name)
@@ -11026,8 +11035,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           for index=0,7 do
             local angle=index*math.pi/4
             local origin=keeperRoot.Position+Vector3.new(math.cos(angle)*radius,2,math.sin(angle)*radius)
-            local hit=v917:Raycast(origin,Vector3.new(0,-14,0),params)
-            if hit and hit.Normal.Y>=0.75 and math.abs(hit.Position.Y-keeperRoot.Position.Y)<=6 then
+            local hit=v917:Raycast(origin,Vector3.new(0,-maxDrop-8,0),params)
+            if hit and hit.Normal.Y>=0.75 and hit.Position.Y<=keeperRoot.Position.Y+6 and hit.Position.Y>=keeperRoot.Position.Y-maxDrop then
               local supported=true
               for _,offset in {Vector3.new(-1,2,-1),Vector3.new(-1,2,1),Vector3.new(1,2,-1),Vector3.new(1,2,1)} do
                 local edge=v917:Raycast(hit.Position+offset,Vector3.new(0,-4,0),params)
@@ -13158,20 +13167,28 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           v1013(a1763)
           return true
         end
-        local fn580 = function(a1764)
+        local fn580 = function(a1764, strict)
           tbl310 = a1764
           local str50 = #a1764 .. "|" .. tostring(a1764[1]) .. "|" .. tostring(a1764[#a1764])
           local num338 = 1
-          if v1010 and v1010.sig == str50 then
+          if not strict and v1010 and v1010.sig == str50 then
             num338 = math.max(1, math.min(v1010.idx or 1, #a1764))
             v1010 = nil
           end
+          if strict then v1010=nil;qResult3.remove("prog_pathpoint") end
+          local routeCharacter=LocalPlayer21.Character
           for i53 = num338, #a1764 do
             if not tbl303[1] then
               return false
             end
             fn539()
             v1013(a1764[i53])
+            if strict then
+              local root=LocalPlayer21.Character and LocalPlayer21.Character:FindFirstChild("HumanoidRootPart")
+              if not tbl303[1] or LocalPlayer21.Character~=routeCharacter or not root or (root.Position-a1764[i53]).Magnitude>8 then return false end
+              task.wait(0.15)
+              if not tbl303[1] or LocalPlayer21.Character~=routeCharacter or not root.Parent or (root.Position-a1764[i53]).Magnitude>8 then return false end
+            end
             qResult3.setJSON("prog_pathpoint", { sig = str50, idx = i53 })
             task.wait(0.02)
           end
@@ -16329,6 +16346,24 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           end
           return delta.Magnitude<=4
         end
+        __L3.bladeRecoverGround=function(anchor)
+          local character=LocalPlayer21.Character
+          local root=character and character:FindFirstChild("HumanoidRootPart")
+          if not root or not HResult or not HResult.safeInnPosition then return true end
+          local now=os.clock()
+          local check=__L3.bladeGroundCheck
+          if check and check.character==character and check.anchor==anchor and now-check.at<1 then return check.ready end
+          check={character=character,anchor=anchor,at=now,ready=true};__L3.bladeGroundCheck=check
+          local landing=HResult.safeInnPosition(character,{Position=anchor},24)
+          if landing and root.Position.Y<landing.Y-3 and (Vector3.new(root.Position.X,anchor.Y,root.Position.Z)-anchor).Magnitude<30 then
+            check.ready=false
+            __L3.bladeStatus("Corrigindo posicao abaixo do chao")
+            if fn580({landing},true) and tbl303[1] and LocalPlayer21.Character==character then
+              __L3.bladeLand();check.ready=near(landing,6)
+            end
+          end
+          return check.ready
+        end
         __L3.bladeMovePoint=function(index,standing)
           while tbl303[1] and standing and not __L3.bladeStanding() do
             __L3.bladeStatus("Aguardando levantar antes de P"..index);task.wait(0.25)
@@ -16342,6 +16377,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if fn580({point})==false or not tbl303[1] then return false end
             if not near(point,8) then __L3.bladeStatus("Nao chegou a "..__L3.bladeLocation.."; aguardando nova tentativa");task.wait(0.25);return false end
           end
+          if __L3.bladeWaitPoints[index] and not __L3.bladeRecoverGround(point) then return false end
           if __L3.bladeWaitPoints[index] and (__L3.bladeLandedCharacter~=LocalPlayer21.Character or __L3.bladeLandedPoint~=index) then
             __L3.bladeLand()
             __L3.bladeLandedCharacter=LocalPlayer21.Character;__L3.bladeLandedPoint=index
@@ -16834,7 +16870,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               table.sort(roster,function(a,b) local x,y=a.accountJoined or a.joined or 0,b.accountJoined or b.joined or 0;if x==y then return a.userId<b.userId end;return x<y end)
               local lines={"Coleta P4: "..(supplyOwner and supplyOwner.name or "livre")}
               for index,entry in roster do
-                table.insert(lines,string.format("%d. %s | %s | %s | XP %.0f/6700 + %.0f/300",index,entry.name or "?",entry.stage or "?",entry.point or "?",entry.damage or 0,entry.fistDamage or 0))
+                table.insert(lines,string.format("%d. %s | %s | %s | XP %.0f/6700 + %.0f/600",index,entry.name or "?",entry.stage or "?",entry.point or "?",entry.damage or 0,entry.fistDamage or 0))
               end
               __L3.bladeQueueLabel:SetText(table.concat(lines,"\n"))
             end
@@ -17005,6 +17041,11 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             local plan
             while running() and not done() do
               local current=root.Position
+              if current.Y<anchor.Y-3 and __L3.bladeRecoverGround then
+                __L3.bladeCounting=false
+                if not __L3.bladeRecoverGround(anchor) then task.wait(0.3);continue end
+                current=root.Position;plan=nil;nextPlan=0
+              end
               local flatOffset=Vector3.new(current.X-anchor.X,0,current.Z-anchor.Z).Magnitude
               if flatOffset>__L3.bladeValue("BladeM1Step",1.5)+3 then
                 __L3.bladeAimLabel:SetText("M1: fora do ponto; procurando um passo seguro para voltar")
@@ -17393,12 +17434,12 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               __L3.fn610()
               __L3.bladeAttack(function()
                 refresh()
-                __L3.bladeStatus(string.format("P9: espada %.0f/6700 | soco %.0f/300",save.bladeDamage,save.bladeFistDamage))
+                __L3.bladeStatus(string.format("P9: espada %.0f/6700 | soco %.0f/600",save.bladeDamage,save.bladeFistDamage))
                 return save.bladeDamage>=6700 or __L3.bladeFarmAssigned~="shriekers"
               end,targets,cell)
             end
             __L3.bladeCounting=false;__L3.bladeCombatMode=nil
-            if tbl303[1] and __L3.bladeFarmAssigned=="shriekers" and save.bladeDamage>=6700 and save.bladeFistDamage<300 then
+            if tbl303[1] and __L3.bladeFarmAssigned=="shriekers" and save.bladeDamage>=6700 and save.bladeFistDamage<600 then
               -- Let pending sword events settle before attributing any fist damage.
               task.wait(1)
               __L3.bladeCombatMode="unlock"
@@ -17416,8 +17457,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               __L3.bladeCounting=false;__L3.bladeCombatMode="fist"
               __L3.bladeAttack(function()
                 refresh()
-                __L3.bladeStatus(string.format("P9: espada %.0f/6700 | mana punch %.0f/300",save.bladeDamage,save.bladeFistDamage))
-                return save.bladeFistDamage>=300 or __L3.bladeFarmAssigned~="shriekers"
+                __L3.bladeStatus(string.format("P9: espada %.0f/6700 | mana punch %.0f/600",save.bladeDamage,save.bladeFistDamage))
+                return save.bladeFistDamage>=600 or __L3.bladeFarmAssigned~="shriekers"
               end,targets,cell)
             end
           end)
@@ -17426,11 +17467,11 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           for _,connection in connections do connection:Disconnect() end
           fn542()
           if not ok then error(err) end
-          return tbl303[1] and save.bladeDamage>=6700 and save.bladeFistDamage>=300
+          return tbl303[1] and save.bladeDamage>=6700 and save.bladeFistDamage>=600
         end
         __L3.bladeXP=function()
           local save=tbl308[1]
-          if save.bladeXPDone or (save.bladeDamage or 0)>=6700 and (save.bladeFistDamage or 0)>=300 then
+          if save.bladeXPDone or (save.bladeDamage or 0)>=6700 and (save.bladeFistDamage or 0)>=600 then
             save.bladeXPDone=true;__L3.bladePhase("B1_EXIT");return
           end
           if not save.bladeFarmJoined then save.bladeFarmJoined=DateTime.now().UnixTimestampMillis;fn542() end
@@ -17440,6 +17481,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           if preference~="Zombie Scrooms" and slot~="scrooms" and __L3.bladeShrApproachCharacter~=LocalPlayer21.Character then
             for _,index in {6,7,8} do if not __L3.bladeMovePoint(index,true) then return end end
             __L3.bladeShrApproachCharacter=LocalPlayer21.Character
+          end
+          if __L3.bladeShrApproachCharacter==LocalPlayer21.Character and __L3.bladeLandedPoint==8 then
+            if not __L3.bladeRecoverGround(__L3.bladeRoute[8]) then return end
           end
           if not slot then
             __L3.bladeStatus(preference=="Zombie Scrooms" and "P5: aguardando vaga nos Zombie Scrooms" or __L3.bladeXPWaitStatus())
@@ -17639,6 +17683,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           local progress=save.bladeTraining[key] or {confirmed=0}
           save.bladeTraining[key]=progress
           while tbl303[1] do
+            if not __L3.bladeRecoverGround(anchor) then task.wait(0.3);continue end
             local observed=__L3.bladeTrainingCount(skills)
             progress.confirmed=math.max(progress.confirmed or 0,observed)
             if progress.pending and ((tonumber(getServerValue("Silver")) or 0)<progress.pending.silver or observed>progress.pending.observed) then
@@ -17680,11 +17725,12 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         __L3.bladeTrainerApproach=function(key,inn,path)
           __L3.bladeTrainerCharacters=__L3.bladeTrainerCharacters or {}
           local character=LocalPlayer21.Character
-          if __L3.bladeTrainerCharacters[key]==character and near(path[#path],25) then return true end
+          if __L3.bladeTrainerCharacters[key]==character and near(path[#path],25) then return __L3.bladeRecoverGround(path[#path]) end
           if not near(path[#path],25) then
             if __L3.setInn(inn)==false then return false end
             if not fn580(path) then return false end
           end
+          if not __L3.bladeRecoverGround(path[#path]) then return false end
           __L3.bladeLand()
           __L3.bladeTrainerCharacters[key]=LocalPlayer21.Character
           return tbl303[1]
@@ -17932,6 +17978,77 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           tbl308[1].kheiStep = a1822
           fn542()
         end
+        __L3.kheiFinishStep=function(title)
+          __L3.fn646("finish")
+          local save=tbl308[1]
+          if not save.kheiNotified then
+            save.kheiNotified=true;fn542()
+            local payload=fn555("Auto Progression complete",5763719,{
+              string.format("**Uber:** `%s`",title),
+              string.format("**Day:** `%s`",tostring(getServerValue("DaysSurvived"))),
+            },{{name="Time Taken",value=__L2.fn510(save.startClock,save.kheiClock),inline=true},
+               {name="Silver",value=__L2.fn511(save.startSilver,getServerValue("Silver")),inline=true}})
+            task.spawn(function() pcall(__L2.scopedResult.embedWith,"@everyone",payload) end)
+            fn535("Uber concluido: "..title)
+          end
+          if not tbl303[1] then return false end
+          local character=LocalPlayer21.Character
+          if character and v969:HasTag(character,"Danger") then
+            fn534("Khei: aguardando Danger sair antes de finalizar")
+            task.wait(0.5);return false
+          end
+          if not fn497() then task.wait(0.2);return false end
+          if not near(vector36,150) then
+            for _,player in getResult23:GetPlayers() do
+              if player~=LocalPlayer21 and not __L2.fn512(a1723,player) then
+                local otherRoot=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                if otherRoot and (otherRoot.Position-vector36).Magnitude<=300 then
+                  __L3.bladePauseForMenu("Jogador perto do spawn final de Khei")
+                  return false
+                end
+              end
+            end
+            local old=__L3.kheiFinishResetCharacter
+            if old and old~=character then
+              __L3.kheiFinishRespawnAt=__L3.kheiFinishRespawnAt or os.clock()
+              if os.clock()-__L3.kheiFinishRespawnAt<8 then task.wait(0.3);return false end
+              __L3.kheiFinishRespawnAt=nil
+            end
+            if not old or old~=character then
+              old=a1723.State.progKillWhenClear()
+              if not old then task.wait(0.5);return false end
+              __L3.kheiFinishResetCharacter=old
+              __L3.kheiFinishResetAt=os.clock()
+            elseif os.clock()-(__L3.kheiFinishResetAt or 0)>=3 then
+              local hum=old:FindFirstChildOfClass("Humanoid")
+              if hum and hum.Health>0 then pcall(sResult7.kill) end
+              __L3.kheiFinishResetAt=os.clock()
+            end
+            fn547();task.wait(0.3);return false
+          end
+          __L3.kheiFinishResetCharacter=nil
+          if not fn497() then task.wait(0.2);return false end
+          local hum=character and character:FindFirstChildOfClass("Humanoid")
+          if hum then
+            hum.Sit=false;hum.PlatformStand=false
+            pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+          end
+          if not fn580({vector37},true) then task.wait(0.3);return false end
+          __L3.bladeLand()
+          if not tbl303[1] or not near(vector37,10) then return false end
+          if LocalPlayer21.Character and v969:HasTag(LocalPlayer21.Character,"Danger") then return false end
+          save.kheiStep=nil;save.phase="DONE";fn542()
+          if v1009 then v1009(true) end
+          if a1723.State.safeTerminate then a1723.State.safeTerminate("auto-sigil: Uber concluido - "..title) end
+          return true
+        end
+        __L3.kheiFinish=function(title)
+          while tbl303[1] do
+            if __L3.kheiFinishStep(title) then return true end
+            task.wait(0.2)
+          end
+          return false
+        end
         a1723.State.kheiSequence = function()
           tbl308[1] = tbl308[1] or fn541() or {}
           tbl308[1].startClock = tbl308[1].startClock or os.time()
@@ -17951,13 +18068,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           local res240 = fn496()
           if res240 ~= "" then
             fn534("khei: already titled %s, not going back to the spire", res240)
-            tbl308[1].kheiStep = nil
-            tbl308[1].phase = "DONE"
-            fn542()
-            __L2.fn524("Already an uber", string.format("%s already holds %s, stopping", fn554(), res240))
-            if v1009 then
-              v1009()
-            end
+            __L3.kheiFinish(res240)
             return
           end
           if v1286 == "inn" then
@@ -18126,7 +18237,14 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             fn534("Khei: stopped while returning to the spire exit")
             return
           end
-          fn580(__L3.tbl332)
+          if not near(__L3.vector319,150) then
+            fn534("Khei: aguardando o spawn de saida antes do tunel")
+            task.wait(0.5);return
+          end
+          if not fn580(__L3.tbl332,true) then
+            fn534("Khei: caminho interrompido; retomando pela entrada do tunel")
+            task.wait(0.5);return
+          end
           if not tbl303[1] then
             fn534("Khei: stopped while pathing to Valter")
             return
@@ -18187,94 +18305,12 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             fn534("Khei: stopped while waiting on the uber title")
             return
           end
-          tbl308[1].kheiStep = nil
-          tbl308[1].phase = "DONE"
-          fn542()
-          local v1290 = LocalPlayer21.Character ~= nil and v969:HasTag(LocalPlayer21.Character, "Danger")
-          pcall(
-            __L2.scopedResult.embedWith,
-            "@everyone",
-            fn555(res246 ~= "" and "Auto Progression complete" or "Auto Progression failed", res246 ~= "" and 5763719 or 15548997, {
-              string.format("**Uber:** `%s`", res246 ~= "" and res246 or "still blank, something went wrong"),
-              string.format("**Day:** `%s`", tostring(getServerValue("DaysSurvived"))),
-            }, {
-              {
-                name = "Time Taken",
-                value = __L2.fn510(tbl308[1].startClock, tbl308[1].kheiClock),
-                inline = true,
-              },
-              {
-                name = "Silver",
-                value = __L2.fn511(tbl308[1].startSilver, getServerValue("Silver")),
-                inline = true,
-              },
-            })
-          )
-          if res246 == "" then
+          if res246=="" then
             __L2.fn521("Khei: no uber title, stopping")
-            if v1009 then
-              v1009()
-            end
+            if v1009 then v1009() end
             return
           end
-          if v1290 or LocalPlayer21.Character and v969:HasTag(LocalPlayer21.Character, "Danger") then
-            fn534("khei: tagged Danger after Valter, staying put instead of leaving")
-            if v1009 then
-              v1009()
-            end
-            return
-          end
-          local flag75 = false
-          local getPlayersResult27, v1291, v1292 = getResult23:GetPlayers()
-          for k291, v1293 in getPlayersResult27, v1291, v1292 do
-            if v1293 ~= LocalPlayer21 and not __L2.fn512(a1723, v1293) then
-              local v1294 = v1293.Character and v1293.Character:FindFirstChild("HumanoidRootPart")
-              if v1294 and (v1294.Position - vector36).Magnitude <= 300 then
-                flag75 = true
-                break
-              end
-            end
-          end
-          if flag75 then
-            fn534("khei: player near the exit, menuing from Valter")
-            __L2.fn517()
-            if v1009 then
-              v1009()
-            end
-            return
-          end
-          local progKillWhenClearResult3 = a1723.State.progKillWhenClear()
-          if not progKillWhenClearResult3 then
-            fn534("khei: no character at the exit, stopping")
-            if v1009 then
-              v1009()
-            end
-            return
-          end
-          local num388 = 0
-          repeat
-            fn547()
-            task.wait(0.3)
-            num388 += 0.3
-            local v1295 = LocalPlayer21.Character
-                and LocalPlayer21.Character ~= progKillWhenClearResult3
-                and LocalPlayer21.Character:FindFirstChild("HumanoidRootPart")
-              or num388 > 20
-            if v1295 then
-              continue
-            end
-            v1295 = not tbl303[1]
-          until v1295
-          task.wait(2)
-          if near(vector36, 150) then
-            fn580({ vector37 })
-          else
-            fn534("khei: respawned away from the exit, menuing from here")
-          end
-          __L2.fn517()
-          if v1009 then
-            v1009()
-          end
+          __L3.kheiFinish(res246)
         end
         __L3.fn647 = function()
           if tbl303[1] then
@@ -18472,9 +18508,22 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             end
           end)
         end
+        __L3.bladeRestoreXPWait=function(pause)
+          if not pause.xpWaiting or game.JobId~=pause.jobId then return false end
+          local character=LocalPlayer21.Character
+          local root=character and character:FindFirstChild("HumanoidRootPart")
+          local point=__L3.bladeRoute[8]
+          if not root or not point then return false end
+          local delta=root.Position-point
+          if Vector3.new(delta.X,0,delta.Z).Magnitude>10 or math.abs(delta.Y)>30 then return false end
+          __L3.bladeShrApproachCharacter=character
+          __L3.bladeLandedCharacter=character;__L3.bladeLandedPoint=8
+          return true
+        end
         __L3.bladePauseForMenu=function(reason)
           if __L3.bladeMenuPause or not tbl303[1] then return false end
           local pause={reason=reason,jobId=game.JobId,handoff=game.PlaceId~=num274 and qResult3.get("khei_run")=="true"}
+          pause.xpWaiting=tbl308[1] and tbl308[1].bladePhase=="B1_XP" and __L3.bladeLandedPoint==8
           __L3.bladeMenuPause=pause;a1723.State.bladeManualMenu=true
           -- Run outside the watcher Maid: stopping must not cancel the callback doing the cleanup.
           task.spawn(function()
@@ -18506,6 +18555,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if __L3.bladeMenuPause~=pause then return end
             __L3.bladeMenuPause=nil;a1723.State.bladeManualMenu=false
             __L3.bladeSameServerResume=game.PlaceId~=num274
+            __L3.bladeRestoreXPWait(pause)
             local resumed,message
             if pause.handoff and __L3.kheiAllowed() then
               qResult3.set("khei_run","true")
@@ -18610,12 +18660,62 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         __L3.hiddenSetup=a1723.Tabs.Blade23:AddRightGroupbox("Configuracao interna")
         __L3.hiddenSetup:SetVisible(false)
         __L3.bladeQueueLabel=a1723.State.bladeQueueTab:AddLabel("Filas locais: aguardando contas",true)
-        __L3.progStatusLabel=progressionTab:AddLabel("Sigil: parado | escolha a rota e clique Iniciar Sigil",true)
+        __L3.progStatusLabel=progressionTab:AddLabel("Sigil: parado",true)
         v1008=progressionTab:AddButton({Text="Iniciar Sigil",Tooltip=iResult5.blatant(),Func=function()
           if __L3.progStartClick then __L3.progStartClick()
           else __L3.progStatusLabel:SetText("Sigil: aguarde o carregamento das opcoes") end
         end})
         v1007=progressionTab:AddButton({Text="Parar Sigil",Func=function() v1009(true) end})
+        __L3.sigilKey={lastPress=-math.huge,elapsed=0,born=os.time(),seen=nil,path="sentinel/.cache/sigil_key.json"}
+        __L3.sigilKeyApply=function(action)
+          if a1723.Library.Unloaded or a1723.State.initializing then return end
+          if action=="stop" then
+            if tbl303[1] or __L3.bladeMenuPause or __L3.resumePending then v1009(true) end
+          elseif action=="start" and not tbl303[1] and not __L3.bladeMenuPause and not __L3.resumePending then
+            if Toggles8.RotBotEnabled and Toggles8.RotBotEnabled.Value then return end
+            if __L3.progStartClick then __L3.progStartClick() end
+          end
+        end
+        __L3.sigilKeyPress=function()
+          local state=__L3.sigilKey
+          if os.clock()-state.lastPress<0.4 then return end
+          state.lastPress=os.clock()
+          local action=(tbl303[1] or __L3.bladeMenuPause or __L3.resumePending) and "stop" or "start"
+          if Toggles8.ProgKeyAllClients and Toggles8.ProgKeyAllClients.Value and writefile then
+            local command={id=aResult22.HttpService:GenerateGUID(false),at=os.time(),action=action,
+              key=Options8.ProgToggleKey and Options8.ProgToggleKey.Value,source=LocalPlayer21.UserId}
+            local ok=pcall(function()
+              tbl44.c().ensureFor(state.path)
+              writefile(state.path,aResult22.HttpService:JSONEncode(command))
+            end)
+            if ok then state.seen=command.id end
+          end
+          __L3.sigilKeyApply(action)
+        end
+        progressionTab:AddLabel("Iniciar / parar Sigil"):AddKeyPicker("ProgToggleKey",{
+          Default="None",Mode="Press",Modes={"Press"},Text="Iniciar / parar Sigil",Callback=__L3.sigilKeyPress})
+        progressionTab:AddToggle("ProgKeyAllClients",{Text="Atalho nas contas deste PC",Default=false,
+          Tooltip="Ative nas receptoras e configure a mesma tecla. Usa a pasta compartilhada do executor."})
+        a1723.Maid:Give(v967.Heartbeat:Connect(function(dt)
+          local state=__L3.sigilKey
+          if a1723.Library.Unloaded or state.busy then return end
+          state.elapsed+=dt
+          if state.elapsed<0.5 then return end
+          state.elapsed=0
+          if not (Toggles8.ProgKeyAllClients and Toggles8.ProgKeyAllClients.Value and readfile and isfile) then return end
+          state.busy=true
+          local ok,command=pcall(function()
+            if not isfile(state.path) then return end
+            return aResult22.HttpService:JSONDecode(readfile(state.path))
+          end)
+          state.busy=false
+          if not ok or type(command)~="table" or command.id==state.seen then return end
+          state.seen=command.id
+          local key=Options8.ProgToggleKey and Options8.ProgToggleKey.Value
+          if type(command.at)~="number" or command.at<state.born or os.time()-command.at>5 or command.at>os.time()+1
+            or key=="None" or command.key~=key or a1723.State.bladeSettingsError then return end
+          task.spawn(__L3.sigilKeyApply,command.action)
+        end))
         fn531(false)
         __L3.hiddenSetup:AddButton({Text="Tudo neste PC (sem servidor)",Func=function()
           local ok,message=pcall(function()
@@ -18630,19 +18730,18 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Callback=function()
             if a1723.State.bladeAddServerAllies then a1723.State.bladeAddServerAllies() end
           end})
-        progressionTab:AddDropdown("BladeOrderly", {Text="Blade P2 Orderly method",Values={"Rots","Quests"},Default="Rots",Multi=false,Callback=function()
+        progressionTab:AddDropdown("BladeOrderly", {Text="Orderly",Values={"Rots","Quests"},Default="Rots",Multi=false,Callback=function()
           if __L3.bladeSupplyLabel then __L3.bladeSupplyLabel:SetText(__L3.bladeSilverGoal()==100 and "Inicio Alana | Rots: 100 Silver, sem pocoes" or "Inicio Alana | Quests: 660 Silver + pocoes") end
         end})
-        progressionTab:AddDropdown("BladeFarm", {Text="Blade XP preference",Values={"Automatic","Shriekers","Zombie Scrooms"},Default="Automatic",Multi=false})
+        progressionTab:AddDropdown("BladeFarm", {Text="XP",Values={"Automatic","Shriekers","Zombie Scrooms"},Default="Automatic",Multi=false})
         __L3.bladeSupplyLabel=progressionTab:AddLabel("Inicio Alana | Rots: 100 Silver, sem pocoes",true)
-        progressionTab:AddLabel("Configure metodo, farm, velocidade, minimo de Shriekers e Alts (ou 23) antes de Iniciar. Filas locais; pontos e cela ja definidos.",true)
         __L3.hiddenSetup:AddSlider("BladeDamageGoal", {Text="Shrieker damage goal",Min=6400,Max=12000,Default=6700,Rounding=0})
         progressionTab:AddSlider("BladeSpeed",{Text="Velocidade de movimentacao",Min=20,Max=250,Default=100,Rounding=0})
-        progressionTab:AddSlider("BladeShrCount", {Text="Minimum Shriekers before entry",Min=1,Max=100,Default=50,Rounding=0})
+        progressionTab:AddSlider("BladeShrCount", {Text="Minimo de Shriekers",Min=1,Max=100,Default=50,Rounding=0})
         progressionTab:AddToggle("BladeAllowHop", {Text="Allow hops during Blade route",Default=false,Tooltip="Off keeps all accounts and shared queues in the same server"})
         __L3.hiddenSetup:AddButton({Text="Mark supply point (stand near Alana)",Func=function() __L3.bladeMarkPoint("blade_supply_point") end})
         __L3.hiddenSetup:AddButton({Text="Mark waiting point",Func=function() __L3.bladeMarkPoint("blade_wait_point") end})
-        __L3.bladeLabel=progressionTab:AddLabel("Rota de 14 pontos pronta | espada 6700 + mana punch 300 | configure e Inicie",true)
+        __L3.bladeLabel=progressionTab:AddLabel("XP: espada 6700 | mana 600",true)
         __L3.hiddenSetup:AddButton({Text="Copy Blade progress",Func=function()
           local report={save=tbl308[1],worker=__L3.bladeWorker,route=__L3.bladeValue("ProgRoute","Original")}
           local json=aResult22.HttpService:JSONEncode(report)
@@ -18677,7 +18776,6 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Multi = false, Default = "Resume",
           Tooltip = "Pare o Sigil, escolha a etapa e clique Iniciar. Preserva XP, Rots e skills confirmados; etapas concluidas podem avancar automaticamente. Resume usa o progresso salvo.",
         })
-        progressionTab:AddLabel("Etapa manual: Pare Sigil > escolha acima > Iniciar Sigil. A escolha vale uma vez; depois volta para Resume.",true)
         progressionTab:AddToggle("ProgSkipIllusionist", {
           Text = "Skip Illusionist Server (Gaia)",
           Default = false,
@@ -18778,6 +18876,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             __L3.progStatusLabel:SetText("Sigil ativo: retomada apos hop em andamento")
             return
           end
+          if a1723.State.bladeSettingsError then
+            __L3.progStatusLabel:SetText(a1723.State.bladeSettingsError);return
+          end
           if not __L3.bladeSetupReady then
             __L3.progStatusLabel:SetText("Sigil: aguarde carregar a configuracao salva antes de iniciar")
             return
@@ -18852,6 +18953,10 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             task.wait(0.1)
           end
           if a1723.Library.Unloaded or a1723.State.unloading then return end
+          if a1723.State.bladeSettingsError then
+            __L3.bladeSetupReady=true;__L3.resumePending=nil
+            __L3.progStatusLabel:SetText(a1723.State.bladeSettingsError);return
+          end
           __L3.fn650()
           if not a1723.State.bladeProfileLoaded and qResult3.get("blade_setup_fluid_v1")~="true" then
             Options8.ProgRoute:SetValue("Blade/Sigil (3 stages)")
@@ -19767,7 +19872,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         end
         local fn676 = function()
           sResult10.noFall(sResult10.humanoid())
-          return v1342.RenderStepped:Connect(__NATIVE[118](sResult10, LocalPlayer24, tbl366))
+          return v1342.Heartbeat:Connect(__NATIVE[118](sResult10, LocalPlayer24, tbl366))
         end
         local fn677 = function(a1851, a2278)
           if
@@ -19841,7 +19946,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if v1355.anchor then
               rootResult22.Anchored = true
             else
-              v1359 = v1342.RenderStepped:Connect(__NATIVE[120](sResult10, CFrame.new(rootResult22.Position)))
+              v1359 = v1342.Heartbeat:Connect(__NATIVE[120](sResult10, CFrame.new(rootResult22.Position)))
             end
             if tbl365[1] then
               task.wait(v1355.settle or 0.25)
@@ -20674,8 +20779,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           local started=os.clock()
           local ping=0.4
           pcall(function() ping=math.clamp(tonumber(LocalPlayer24:GetNetworkPing()) or ping,0,1.5) end)
-          local retryDelay=math.clamp(ping*3+0.4,0.8,3)
-          local deadline=started+math.max(4,retryDelay*3)
+          local retryDelay=math.clamp(ping*2+0.1,0.3,1.5)
+          local deadline=started+math.max(2.5,retryDelay*4)
           local nextAttempt=0
           local attempts=0
           while fn697() and os.clock()<deadline do
@@ -20697,7 +20802,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
               local down=v1345:HasTag(character,"Unconscious") or v1345:HasTag(character,"Knocked")
               local distance=MResult.distanceTo(a1863)
               if attempts==0 and (not down or not distance or distance>4) then return false end
-              if down and distance and distance<=4 and attempts<3 and os.clock()>=nextAttempt then
+              if down and distance and distance<=4 and attempts<4 and os.clock()>=nextAttempt then
                 local remote=fn700()
                 if remote then
                   attempts+=1
@@ -21315,8 +21420,21 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             return
           end
           local player,character=candidate.player,candidate.character
-          local deadline=os.clock()+35
+          local nextRetarget=0
+          local deadline=os.clock()+12
           local function walkingAllowed()
+            if os.clock()>=nextRetarget then
+              nextRetarget=os.clock()+0.2
+              local distance=MResult.distanceTo(player) or math.huge
+              for _,name in fn698() do
+                local other=MResult.playerByName(name)
+                local c=other and other.Character
+                local d=other and MResult.distanceTo(other)
+                if other~=player and other~=LocalPlayer24 and other and other.Parent and not queuedUsers[other.UserId]
+                  and rotTargetDown(c) and not activeMarker(c,"Carried") and not v1345:HasTag(c,"Jailed")
+                  and (rotPickupRetry[c] or 0)<=os.clock() and d and d+2<distance then return false end
+              end
+            end
             return fn697() and player.Parent~=nil and player.Character==character and rotTargetDown(character)
               and not activeMarker(character,"Carried") and not v1345:HasTag(character,"Jailed")
               and not fn699() and os.clock()<deadline
@@ -21335,7 +21453,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             return fn703(player.Name)
           elseif fn697() and not fn699() then
             -- A blocked/broken target must not hold up every other eligible account.
-            rotPickupRetry[character]=os.clock()+2
+            rotPickupRetry[character]=os.clock()+0.5
           end
         end
         -- Continue directly to the next ready victim; never overlap carrier workers.
@@ -21383,6 +21501,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         rotSupplier.stop=function()
           if rotSupplier.cancelSafety then rotSupplier.cancelSafety() end
           rotSupplier.stopped=true
+          rotSupplier.emergencyToken=nil
           rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshRequested=nil
           qResult4.remove("rotbot_safety_stage")
           qResult4.remove("rotbot_active")
@@ -21391,7 +21510,36 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           if Library9.Toggles.RotBotEnabled then Library9.Toggles.RotBotEnabled:SetValue(false) end
           rotSupplier.status:SetText("Rot Bot parado; retomada cancelada ate ativar novamente")
         end
-        rotBotTab:AddLabel("Vitima: detecta qualquer jogador livre a ate 6 studs de P14. Funciona entre PCs no mesmo servidor; nao precisa anunciar Master.",true)
+        rotSupplier.applyRendering=function()
+          local option=Library9.Toggles.RotDisable3D
+          tbl44.u().render("rot-supplier",not (tbl365[1] and not fn670() and option and option.Value))
+        end
+        a1849.Maid:Give(function() rotSupplier.emergencyToken=nil;tbl44.u().render("rot-supplier",true) end)
+        rotSupplier.emergencyReset=function()
+          rotSupplier.stop()
+          local character=LocalPlayer24.Character
+          if not character then rotSupplier.status:SetText("Reset: aguardando personagem");return end
+          local token={};rotSupplier.emergencyToken=token
+          sResult10.clearVeil()
+          task.spawn(function()
+            for attempt=1,3 do
+              if rotSupplier.emergencyToken~=token or Library9.Unloaded or LocalPlayer24.Character~=character then break end
+              local hum=character:FindFirstChildOfClass("Humanoid")
+              if hum and hum.Health<=0 then break end
+              pcall(sResult10.kill)
+              rotSupplier.status:SetText("Force reset enviado ("..attempt.."/3)")
+              local deadline=os.clock()+3
+              repeat task.wait(0.1) until os.clock()>=deadline or LocalPlayer24.Character~=character
+                or rotSupplier.emergencyToken~=token or Library9.Unloaded or (hum and hum.Health<=0)
+            end
+            if rotSupplier.emergencyToken==token then
+              rotSupplier.emergencyToken=nil
+              rotSupplier.status:SetText("Reset finalizado; Rot Bot parado")
+            end
+          end)
+        end
+        rotBotTab:AddButton({Text="Force reset",Func=rotSupplier.emergencyReset})
+        rotBotTab:AddToggle("RotDisable3D",{Text="Desligar 3D durante Rot Bot",Default=false,Callback=rotSupplier.applyRendering})
         rotBotTab:AddToggle("RotSupplierResume",{Text="Retomar fornecedor apos hop/rejoin",
           Default=rotSupplier.settings.resume~=false,Callback=function(value)
             rotSupplier.settings.resume=value
@@ -21441,10 +21589,16 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Callback = function(a1865)
             if not a1865 then
               tbl365[1] = false
+              rotSupplier.applyRendering()
               rotSupplier.selfWipe=nil;rotSupplier.refreshPending=nil;rotSupplier.refreshRequested=nil
               qResult4.remove("rotbot_active")
               channelResult.clearCommand()
               fn696()
+              return
+            end
+            if a1849.State.bladeSettingsError or a1849.State.initializing then
+              Library9.Toggles.RotBotEnabled:SetValue(false)
+              fn672(a1849.State.bladeSettingsError or "Aguarde carregar as configuracoes")
               return
             end
             if rotSupplier.safetyToken then
@@ -21464,6 +21618,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             -- Set before Play/respawn and before the route worker gets its first frame.
             a1849.State.rotSupplierNoFall=not fn670() and rotSupplier.routeStage~="collect"
             tbl365[1] = true
+            rotSupplier.emergencyToken=nil
+            rotSupplier.applyRendering()
             rotSupplier.stopped=false
             rotSupplier.rejoining=false
             rotSupplier.safetyGraceUntil=os.clock()+5
@@ -21958,10 +22114,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         "CoreGui"
       )
       local LocalPlayer33 = getResult42.LocalPlayer
-      local FRIENDS = cResult8.BIN.."/friends_lite.json"
-      if isfile and readfile and writefile and not isfile(FRIENDS) and isfile(cResult8.FRIENDS) then
-        pcall(function() cResult8.ensureFor(FRIENDS);writefile(FRIENDS,readfile(cResult8.FRIENDS)) end)
-      end
+      local FRIENDS = cResult8.FRIENDS
       local num692 = 1.5
       local fn1093 = function()
         local tbl569 = {}
@@ -21975,7 +22128,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         end
         return tbl569
       end
+      local friendWriter
       local fn1094 = function(a11253)
+        if friendWriter then return friendWriter(a11253) end
         if not writefile then
           return
         end
@@ -21985,6 +22140,92 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           for id,name in a11253 do saved[tostring(id)]=name end
           writefile(FRIENDS, v2424:JSONEncode(saved))
         end)
+      end
+      local function createAllyStore(visible)
+        local store={records={},own={},cached={},clock=0,hasData=false,elapsed=0}
+        local folder="sentinel/.cache/allies_shared"
+        local actor=tostring(LocalPlayer33.UserId)
+        local path=folder.."/"..actor..".json"
+        store.merge=function(records)
+          local changed=false
+          for id,record in records do
+            if tonumber(id) and tonumber(id)>0 and type(record)=="table" and type(record.name)=="string"
+              and type(record.enabled)=="boolean" and type(record.stamp)=="number" and type(record.actor)=="string" then
+              id=tostring(id)
+              local old=store.records[id]
+              store.clock=math.max(store.clock,record.stamp)
+              if not old or record.stamp>old.stamp or record.stamp==old.stamp and record.actor>old.actor then
+                store.records[id]=record;changed=true
+              end
+            end
+          end
+          return changed
+        end
+        store.publish=function()
+          table.clear(visible)
+          for id,record in store.records do
+            if record.enabled then visible[tonumber(id)]=record.name end
+          end
+        end
+        store.poll=function()
+          if not (listfiles and readfile and isfolder and isfolder(folder)) then return false end
+          local ok,files=pcall(listfiles,folder)
+          if not ok or type(files)~="table" then return false end
+          local changed=false
+          for _,file in files do
+            if file:match("%.json$") then
+              local read,raw=pcall(readfile,file)
+              if read and type(raw)=="string" and #raw<=1024*1024 and raw~=store.cached[file] then
+                local decoded,data=pcall(v2424.JSONDecode,v2424,raw)
+                if decoded and type(data)=="table" and data.version==1 and type(data.records)=="table" then
+                  store.cached[file]=raw;store.hasData=true
+                  changed=store.merge(data.records) or changed
+                  if file:gsub("\\","/"):match("/"..actor.."%.json$") then
+                    for id,record in data.records do
+                      local old=store.own[id]
+                      if type(record)=="table" and type(record.stamp)=="number" and (not old or record.stamp>old.stamp) then store.own[id]=record end
+                    end
+                  end
+                end
+              end
+            end
+          end
+          if changed then store.publish() end
+          return changed
+        end
+        store.commit=function(desired)
+          -- Capture edits before polling so an unrelated concurrent addition is not removed.
+          local edits={}
+          for id,name in desired do
+            local old=store.records[tostring(id)]
+            if not old or not old.enabled or old.name~=name then edits[tostring(id)]={name=name,enabled=true} end
+          end
+          for id,old in store.records do
+            if old.enabled and not desired[tonumber(id)] then edits[id]={name=old.name,enabled=false} end
+          end
+          store.poll()
+          for id,edit in edits do
+            store.clock=math.max(store.clock+1,os.time()*1000)
+            edit.stamp=store.clock;edit.actor=actor;store.own[id]=edit
+          end
+          store.merge(store.own);store.publish()
+          if next(edits) then store.dirty=true end
+          if not store.dirty then return true end
+          local ok,err=pcall(function()
+            if not writefile then error("executor sem writefile") end
+            cResult8.ensureFor(path)
+            local raw=v2424:JSONEncode({version=1,records=store.own})
+            writefile(path,raw)
+            if readfile and readfile(path)~=raw then error("gravacao de aliados incompleta") end
+            store.cached[path]=raw;store.hasData=true;store.dirty=false
+          end)
+          if not ok then warn("[Allies] "..tostring(err)) end
+          return ok
+        end
+        local legacy=table.clone(visible)
+        store.poll()
+        if not store.hasData and next(legacy) then store.commit(legacy) end
+        return store
       end
       local fn1101 = function(a11259)
         local getAttributeResult10 = a11259:GetAttribute("LastName")
@@ -22009,6 +22250,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           return PlayerGui32 and PlayerGui32:FindFirstChild("StatGui")
         end
         local res464 = fn1093()
+        local allyStore=createAllyStore(res464)
+        friendWriter=allyStore.commit
+        local allyPage={page=1,search="",rows={},buttons={}}
         a11260.State.isFriendly = function(a11261)
           if not a11261 or a11261 == LocalPlayer33 then
             return false
@@ -22038,6 +22282,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         end
         local alliesUpdating=false
         local fn1104 = function()
+          if allyPage and allyPage.refresh then allyPage.refresh() end
           if a11260.State.blade23Enabled and a11260.State.blade23Enabled() then
             local changed=false
             for _,player in getResult42:GetPlayers() do
@@ -22073,6 +22318,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             Options17.ServerAllies:SetValue(selected)
             alliesUpdating=false
           end
+          if allyPage and allyPage.refresh then allyPage.refresh() end
         end
         local toggleFriend = function(a11262, a2392)
           if not a11262 or a11262 == LocalPlayer33 then
@@ -22113,7 +22359,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           end
           return nil
         end
-        local addRightGroupboxResult23 = Player:AddRightGroupbox("Friends")
+        local addRightGroupboxResult23 = a11260.Tabs.Allies:AddRightGroupbox("Friends")
         addRightGroupboxResult23:AddLabel("Mark Friend"):AddKeyPicker("FriendKeybind", {
           Default = "None",
           Mode = "Press",
@@ -22164,9 +22410,11 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         addRightGroupboxResult23:AddToggle("AutoFriendAlly", { Text = "Auto-Ally Roblox Friends", Default = false })
         addRightGroupboxResult23:AddToggle("AutoHousemateAlly", { Text = "Auto-Ally Housemates", Default = false })
         alliesUpdating=true -- AddDropdown may invoke its default callback during construction.
-        local serverAllies=a11260.Tabs.Blade23:AddRightGroupbox("Aliados do servidor")
+        local serverAllies=a11260.Tabs.Allies:AddRightGroupbox("Saved allies")
+        serverAllies:SetVisible(false)
         serverAllies:AddDropdown("ServerAllies",{Text="Selecionar aliados (salvo por UserId)",Values={},Default={},Multi=true,AllowNull=true,Callback=function(selected)
           if alliesUpdating then return end
+          if allyStore and allyStore.hasData and a11260.State.initializing then fn1104();return end
           table.clear(res464)
           for label,on in selected do
             if on then
@@ -22177,9 +22425,52 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           end
           fn1094(res464);fn1104()
         end})
-        serverAllies:AddLabel("Toda a aba e salva automaticamente por conta e tambem no Save Config. Aliados e alts offline continuam selecionados.",true)
-        serverAllies:AddLabel("Contas com este Sentinel no mesmo PC e servidor sao reconhecidas automaticamente pela pasta compartilhada do executor, mesmo aguardando ou no menu.",true)
-        serverAllies:AddButton({Text="Atualizar jogadores",Func=fn1104})
+        local allyBox=a11260.Tabs.Allies:AddLeftGroupbox("Allies")
+        allyPage.label=allyBox:AddLabel("Pagina 1",true)
+        allyPage.refresh=function()
+          local candidates={}
+          for id,name in res464 do candidates[id]={UserId=id,Name=name} end
+          for _,player in getResult42:GetPlayers() do
+            if player~=LocalPlayer33 then candidates[player.UserId]=player end
+          end
+          local rows={}
+          for _,player in candidates do
+            if allyPage.search=="" or player.Name:lower():find(allyPage.search,1,true)
+              or tostring(player.UserId):find(allyPage.search,1,true) then table.insert(rows,player) end
+          end
+          table.sort(rows,function(a,b) return a.Name:lower()<b.Name:lower() end)
+          local pages=math.max(1,math.ceil(#rows/8))
+          allyPage.page=math.clamp(allyPage.page,1,pages)
+          allyPage.label:SetText(("Pagina %d/%d | %d contas"):format(allyPage.page,pages,#rows))
+          table.clear(allyPage.rows)
+          for i,button in allyPage.buttons do
+            local player=rows[(allyPage.page-1)*8+i];allyPage.rows[i]=player
+            button:SetText(player and ((res464[player.UserId] and "[-] " or "[+] ")..player.Name) or "--")
+          end
+        end
+        allyBox:AddInput("AlliesSearch",{Text="Buscar nome ou UserId",Default="",Finished=false,Callback=function(value)
+          allyPage.search=tostring(value):lower();allyPage.page=1;allyPage.refresh()
+        end})
+        for i=1,8 do
+          allyPage.buttons[i]=allyBox:AddButton({Text="--",Func=function()
+            local player=allyPage.rows[i]
+            if player then toggleFriend(player,true) end
+          end})
+        end
+        allyBox:AddButton({Text="Anterior",Func=function() allyPage.page=math.max(1,allyPage.page-1);allyPage.refresh() end})
+        allyBox:AddButton({Text="Proxima",Func=function() allyPage.page+=1;allyPage.refresh() end})
+        allyBox:AddButton({Text="Atualizar",Func=function() allyStore.poll();fn1104() end})
+        allyBox:AddLabel("Sincronizado pela pasta do executor.",true)
+        a11260.Maid:Give(v2420.Heartbeat:Connect(function(dt)
+          if Library17.Unloaded then return end
+          allyStore.elapsed+=dt
+          if allyStore.elapsed<1 or allyStore.busy then return end
+          allyStore.elapsed=0;allyStore.busy=true
+          local ok,changed=pcall(allyStore.poll)
+          if allyStore.dirty then pcall(allyStore.commit,table.clone(res464)) end
+          allyStore.busy=false
+          if ok and changed then fn1104() end
+        end))
         a11260.Maid:Give(getResult42.PlayerAdded:Connect(fn1104))
         a11260.Maid:Give(getResult42.PlayerRemoving:Connect(function() task.defer(fn1104) end))
         fn1104()
@@ -22423,9 +22714,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           if not enabled then
             if perf.active then
               perf.active=false;perf.last=nil
-              if setfpscap and perf.savedCap then pcall(setfpscap,perf.savedCap) end
+              tbl44.u().set("blade23-lite",nil)
               if perf.savedQuality then pcall(function() settings().Rendering.QualityLevel=perf.savedQuality end) end
-              pcall(function() runService:Set3dRenderingEnabled(true) end)
+              tbl44.u().render("blade23-lite",true)
             end
             return
           end
@@ -22440,9 +22731,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           local state=tostring(fps)..":"..tostring(render)
           if perf.last==state then return end
           perf.last=state
-          if setfpscap then pcall(setfpscap,fps) end
+          tbl44.u().set("blade23-lite",fps)
           pcall(function() settings().Rendering.QualityLevel=Enum.QualityLevel.Level01 end)
-          pcall(function() runService:Set3dRenderingEnabled(render) end)
+          tbl44.u().render("blade23-lite",render)
         end
         performance:AddToggle("LiteThrottle",{Text="Reduzir uso do cliente",Default=true,Callback=applyPerformance})
         performance:AddSlider("LiteFocusedFps",{Text="FPS com janela ativa",Default=20,Min=15,Max=120,Rounding=0,Callback=applyPerformance})
@@ -22456,9 +22747,9 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         a11542.Maid:Give(function()
           if not perf.active then return end
           perf.active=false;perf.last=nil
-          if setfpscap and perf.savedCap then pcall(setfpscap,perf.savedCap) end
+          tbl44.u().set("blade23-lite",nil)
           if perf.savedQuality then pcall(function() settings().Rendering.QualityLevel=perf.savedQuality end) end
-          pcall(function() runService:Set3dRenderingEnabled(true) end)
+          tbl44.u().render("blade23-lite",true)
         end)
         task.defer(applyPerformance)
         local Callback16 = function()
@@ -22651,8 +22942,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           for _,collection in {Library23.Toggles,Library23.Options} do
             for key,control in collection do
               local instance=control.ConfigInstance
-              if key~="RotBotEnabled" and key~="RotReceiverQueue" and SaveManager.Parser[control.Type]
-                and instance and (instance:IsDescendantOf(tab.Container) or liteEssentials[key]) then controls[key]=control end
+              if key~="RotBotEnabled" and key~="RotReceiverQueue" and key~="AlliesSearch" and key~="AddFriend" and key~="AllyList" and SaveManager.Parser[control.Type]
+                and instance and (instance:IsDescendantOf(tab.Container) or a11542.Tabs.Allies and instance:IsDescendantOf(a11542.Tabs.Allies.Container) or liteEssentials[key]) then controls[key]=control end
             end
           end
           return controls
@@ -22666,7 +22957,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           return {version=1,objects=objects}
         end
         bladePrefs.save=function()
-          if not bladePrefs.ready or a11542.State.loadingConfig then return false,"configuracao ainda carregando" end
+          if not bladePrefs.ready or a11542.State.loadingConfig or a11542.State.bladeSettingsError then return false,a11542.State.bladeSettingsError or "configuracao ainda carregando" end
           if bladePrefs.saving then return false,"gravacao em andamento" end
           bladePrefs.saving=true
           local ok,err=pcall(function()
@@ -22694,24 +22985,51 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           return bladePrefs.save()
         end
         bladePrefs.restore=function()
-          local data,path=SaveManager:ReadConfig(bladePrefs.file,1)
+          local data,path
+          for attempt=1,3 do
+            data,path=SaveManager:ReadConfig(bladePrefs.file,1)
+            if data then break end
+            if attempt<3 then task.wait(0.15*attempt) end
+          end
           if not data then
-            if isfile and isfile(bladePrefs.file) then warn("[blade 23] Configuracao automatica invalida; arquivo preservado") end
+            local exists=false
+            if isfile then
+              for _,suffix in {"",".bak",".pending"} do
+                local ok,found=pcall(isfile,bladePrefs.file..suffix)
+                if not ok or found then exists=true end
+              end
+            end
+            if exists then
+              a11542.State.bladeSettingsError="Configuracao automatica ilegivel; arquivo preservado. Recarregue em Settings."
+              warn("[blade 23] "..a11542.State.bladeSettingsError)
+            end
             return false
           end
           if path~=bladePrefs.file then warn("[blade 23] Configuracao recuperada da copia de seguranca") end
           local controls=bladePrefs.controls()
           local wasLoading=a11542.State.loadingConfig
           a11542.State.loadingConfig=true
+          local failures={}
           for _,saved in data.objects do
             if Library23.Unloaded then a11542.State.loadingConfig=wasLoading;return false end
             local control=type(saved)=="table" and controls[saved.idx]
             if control and control.Type==saved.type then
-              local loaded,err=pcall(SaveManager.Parser[saved.type].Load,saved.idx,saved)
-              if not loaded then warn("[blade 23] Configuracao "..tostring(saved.idx)..": "..tostring(err)) end
+              local loaded,err
+              for attempt=1,3 do
+                loaded,err=pcall(SaveManager.Parser[saved.type].Load,saved.idx,saved)
+                if loaded or Library23.Unloaded then break end
+                task.wait(0.1*attempt)
+              end
+              if not loaded then table.insert(failures,tostring(saved.idx)..": "..tostring(err)) end
             end
           end
           a11542.State.loadingConfig=wasLoading
+          if Library23.Unloaded or #failures>0 then
+            a11542.State.bladeSettingsError="Falha ao carregar: "..table.concat(failures,"; ")
+            warn("[blade 23] "..a11542.State.bladeSettingsError)
+            return false
+          end
+          a11542.State.bladeSettingsError=nil
           a11542.State.bladeProfileLoaded=true
           return true
         end
@@ -22721,12 +23039,15 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           for _,collection in {Library23.Toggles,Library23.Options} do
             for key,control in collection do
               local instance=control.ConfigInstance
-              if instance and instance:IsDescendantOf(tab.Container) then SaveManager.Ignore[key]=nil end
+              if instance and (instance:IsDescendantOf(tab.Container) or a11542.Tabs.Allies and instance:IsDescendantOf(a11542.Tabs.Allies.Container)) then SaveManager.Ignore[key]=nil end
             end
           end
           -- Start/stop buttons use hidden operational toggles, not profile settings.
           SaveManager.Ignore.RotBotEnabled=true
           SaveManager.Ignore.RotReceiverQueue=true
+          SaveManager.Ignore.AlliesSearch=true
+          SaveManager.Ignore.AddFriend=true
+          SaveManager.Ignore.AllyList=true
         end
         allowBladeProfileSettings()
         local Save = SaveManager.Save
@@ -22744,9 +23065,14 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           a11542.State.loadingConfig = true
           local loaded,res651,v3324 = pcall(Load,a11595,a2482)
           a11542.State.loadingConfig = false
-          if not loaded then return false,tostring(res651) end
+          if not loaded then a11542.State.bladeSettingsError=tostring(res651);return false,tostring(res651) end
+          if not res651 then a11542.State.bladeSettingsError=tostring(v3324 or "Falha no perfil salvo") end
           if Library23.Unloaded then return false,"script encerrado" end
-          if res651 then a11542.State.bladeProfileLoaded=true end
+          if res651 then
+            a11542.State.bladeProfileLoaded=true
+            a11542.State.bladeSettingsError=nil
+            if not a11542.State.initializing then bladePrefs.ready=true end
+          end
           if a11542.State.restoreMenuKeybind then
             a11542.State.restoreMenuKeybind()
           end
@@ -22798,7 +23124,16 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           end
         end
         bladePrefs.restore()
-        bladePrefs.ready=true
+        bladePrefs.ready=not a11542.State.bladeSettingsError
+        Settings:AddRightGroupbox("Blade settings"):AddButton({Text="Recarregar configuracao automatica",Func=function()
+          if a11542.State.progActive and a11542.State.progActive() or Library23.Toggles.RotBotEnabled and Library23.Toggles.RotBotEnabled.Value then
+            Library23:Notify({Title="sentinel.bz",Description="Pare os bots antes de recarregar"});return
+          end
+          bladePrefs.ready=false
+          local restored=bladePrefs.restore()
+          bladePrefs.ready=restored or not a11542.State.bladeSettingsError
+          Library23:Notify({Title="sentinel.bz",Description=restored and "Configuracao restaurada" or (a11542.State.bladeSettingsError or "Nenhuma configuracao salva")})
+        end})
         a11542.State.flushBladeSettings=bladePrefs.flush
         DResult8.beforeResume=bladePrefs.flush
         a11542.Maid:Give(game:GetService("RunService").Heartbeat:Connect(function(dt)
@@ -22816,6 +23151,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         if a11542.State.tickNewDetections then
           pcall(a11542.State.tickNewDetections)
         end
+        a11542.State.initializing=false
         a11542.State.notificationsReady = true
         if a11542.State.onNotificationsReady then
           a11542.State.onNotificationsReady()
@@ -23037,12 +23373,13 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
         SaveManager = res655,
         ThemeManager = res654,
         Maid = newResult107,
-        State = {},
+        State = {initializing=true},
         Tabs = {
           Blade23 = CreateWindowResult:AddTab("blade 23"),
+          Allies = CreateWindowResult:AddTab("Allies"),
           World = CreateWindowResult:AddTab("Protecoes"),
           Automation = CreateWindowResult:AddTab("Mana e coleta"),
-          Player = CreateWindowResult:AddTab("Aliados e anti-AFK"),
+          Player = CreateWindowResult:AddTab("Player"),
           Settings = CreateWindowResult:AddTab("Settings"),
         },
       }

@@ -157,18 +157,14 @@ def build(binary):
           LiteBackgroundFps=true,LiteHideBackground=true,WebhookUrl=true,WebhookUsername=true,
           WebhookShowUsername=true,WebhookPrefix=true,WebhookAlertPing=true}
         local bladePrefs={''')
-    mods['af']=change(mods['af'],'and instance and instance:IsDescendantOf(tab.Container) then controls[key]=control end',
-        'and instance and (instance:IsDescendantOf(tab.Container) or liteEssentials[key]) then controls[key]=control end')
+    mods['af']=change(mods['af'],'and instance and (instance:IsDescendantOf(tab.Container) or a11542.Tabs.Allies and instance:IsDescendantOf(a11542.Tabs.Allies.Container)) then controls[key]=control end',
+        'and instance and (instance:IsDescendantOf(tab.Container) or a11542.Tabs.Allies and instance:IsDescendantOf(a11542.Tabs.Allies.Container) or liteEssentials[key]) then controls[key]=control end')
     # Lite must resume Lite, including the ROT supplier after wipe/rejoin.
     mods['D']=mods['D'].replace('/main/blade23/loader.lua','/main/blade23/lite/loader.lua')
     # Session intent and optional settings must not auto-start the other edition on a manual switch.
     mods['q']=change(mods['q'],'local ok70, result72 = pcall(item27, MemStorageService, ...)',
         'local args={...};args[1]="blade23_lite:"..tostring(args[1])\n        local ok70, result72 = pcall(item27, MemStorageService, table.unpack(args))')
-    # Progress and local coordination keep the proven shared paths; only ally preferences are isolated.
-    mods['Z']=change(mods['Z'],'local FRIENDS = cResult8.FRIENDS','''local FRIENDS = cResult8.BIN.."/friends_lite.json"
-      if isfile and readfile and writefile and not isfile(FRIENDS) and isfile(cResult8.FRIENDS) then
-        pcall(function() cResult8.ensureFor(FRIENDS);writefile(FRIENDS,readfile(cResult8.FRIENDS)) end)
-      end''')
+    # Allies and local coordination are shared between both editions.
     startup=['p','A','E','K','N','V','Y','Z','af']
     keep=set(startup)|set('abcd ef'.replace(' ',''))
     while True:
@@ -188,9 +184,10 @@ def build(binary):
     boot=boot.replace('ShowCustomCursor = true','ShowCustomCursor = false').replace('Title = "sentinel.bz",\n        Center','Title = "Blade 23 Lite - teste",\n        Center')
     boot=change(boot,section(boot,'        Tabs = {','      cResult.migrate()'),'''        Tabs = {
           Blade23 = CreateWindowResult:AddTab("blade 23"),
+          Allies = CreateWindowResult:AddTab("Allies"),
           World = CreateWindowResult:AddTab("Protecoes"),
           Automation = CreateWindowResult:AddTab("Mana e coleta"),
-          Player = CreateWindowResult:AddTab("Aliados e anti-AFK"),
+          Player = CreateWindowResult:AddTab("Player"),
           Settings = CreateWindowResult:AddTab("Settings"),
         },
       }

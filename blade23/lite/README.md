@@ -20,7 +20,7 @@ Use Unload na edição aberta antes de executar a outra. Apenas uma edição pod
 
 ESP, modificações cosméticas do leaderboard/menu do Roblox, skins, macros, editores de caminhos, chat/logs de interface, outros bots e diagnósticos periódicos de RAM. Os módulos de progressão, ROT, diálogos, pouso e coordenação são copiados do original, com verificação de integridade no gerador.
 
-O runtime tem aproximadamente 0,89 MB, comparado a 2,68 MB da edição completa: cerca de **67% menos código-fonte**. Isso não mede a redução de RAM do processo do Roblox. Há menos módulos, interface e observadores extras, mas o consumo real e a estabilidade precisam ser comparados no executor.
+O runtime tem aproximadamente 0,92 MB, comparado a 2,71 MB da edição completa: cerca de **66% menos código-fonte**. Isso não mede a redução de RAM do processo do Roblox. Há menos módulos, interface e observadores extras, mas o consumo real e a estabilidade precisam ser comparados no executor.
 
 ## Desempenho
 
@@ -34,11 +34,19 @@ As alterações são aplicadas por eventos de foco/configuração, sem um loop p
 
 ## Configurações e progresso
 
-Os perfis, autoload, preferências, aliados e atalhos da Lite usam arquivos separados. Na primeira execução, as preferências automáticas do Blade, os aliados e a tecla do menu da edição completa são copiados, quando disponíveis, sem sobrescrever os originais. Depois, cada edição salva suas próprias configurações. Perfis nomeados da edição completa não são importados automaticamente: crie e selecione o autoload desejado na Lite.
+Os perfis, autoload, preferências e atalhos da Lite usam arquivos separados. Na primeira execução, as preferências automáticas do Blade e a tecla do menu da edição completa são copiadas, quando disponíveis, sem sobrescrever os originais. Depois, cada edição salva suas próprias configurações. A lista permanente da aba **Allies** é compartilhada entre as duas edições e clientes que usam a mesma pasta do executor, inclusive remoções. Perfis nomeados da edição completa não são importados automaticamente: crie e selecione o autoload desejado na Lite.
 
 O progresso confirmado e os arquivos de coordenação entre contas continuam compartilhados, para manter o reconhecimento e as filas entre contas usando ambas as edições. A retomada automática da Lite chama o loader da própria Lite.
 
-## Force reset das fornecedoras
+## Controles novos
+
+A Lite inclui o atalho de iniciar/parar Sigil e sua opção para outras receptoras do mesmo PC, a aba Allies paginada, a meta de 600 de dano dos socos de mana, a retomada do XP, o túnel obrigatório de Khei e a finalização no canto do spawn. Veja os detalhes em [README principal](../README.md#controles-e-retomada-16122026).
+
+**Desligar 3D durante Rot Bot** pode suspender a cena mesmo com a janela ativa. Os teleportes coordenam o 3D e o limite temporário de FPS com o modo Lite, restaurando as escolhas ao terminar.
+
+O botão **Force reset** para a fornecedora e tenta resetar o personagem atual, mesmo longe de P14 ou com o ciclo normal preso. Não depende das condições da opção de perder vida abaixo. São até três tentativas; um novo personagem, Parar ou Unload cancela as restantes.
+
+## Perder vida das fornecedoras
 
 A opção de perder vida chama o mesmo `sResult10.kill()` usado na recuperação de jail/combate, sem aguardar a tag Danger nem tentar dano de queda. A ação respeita o ponto P14, a condição de fornecedora, Stop, Unload, pausa no menu, transporte e jail.
 

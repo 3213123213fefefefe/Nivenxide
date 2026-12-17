@@ -9,9 +9,9 @@
           if not enabled then
             if perf.active then
               perf.active=false;perf.last=nil
-              if setfpscap and perf.savedCap then pcall(setfpscap,perf.savedCap) end
+              tbl44.u().set("blade23-lite",nil)
               if perf.savedQuality then pcall(function() settings().Rendering.QualityLevel=perf.savedQuality end) end
-              pcall(function() runService:Set3dRenderingEnabled(true) end)
+              tbl44.u().render("blade23-lite",true)
             end
             return
           end
@@ -26,9 +26,9 @@
           local state=tostring(fps)..":"..tostring(render)
           if perf.last==state then return end
           perf.last=state
-          if setfpscap then pcall(setfpscap,fps) end
+          tbl44.u().set("blade23-lite",fps)
           pcall(function() settings().Rendering.QualityLevel=Enum.QualityLevel.Level01 end)
-          pcall(function() runService:Set3dRenderingEnabled(render) end)
+          tbl44.u().render("blade23-lite",render)
         end
         performance:AddToggle("LiteThrottle",{Text="Reduzir uso do cliente",Default=true,Callback=applyPerformance})
         performance:AddSlider("LiteFocusedFps",{Text="FPS com janela ativa",Default=20,Min=15,Max=120,Rounding=0,Callback=applyPerformance})
@@ -42,8 +42,8 @@
         a11542.Maid:Give(function()
           if not perf.active then return end
           perf.active=false;perf.last=nil
-          if setfpscap and perf.savedCap then pcall(setfpscap,perf.savedCap) end
+          tbl44.u().set("blade23-lite",nil)
           if perf.savedQuality then pcall(function() settings().Rendering.QualityLevel=perf.savedQuality end) end
-          pcall(function() runService:Set3dRenderingEnabled(true) end)
+          tbl44.u().render("blade23-lite",true)
         end)
         task.defer(applyPerformance)
