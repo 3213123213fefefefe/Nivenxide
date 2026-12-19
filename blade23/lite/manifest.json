@@ -1,7 +1,7 @@
 {
-  "source_sha256": "2adc91238f3bdfe7508d5fd143550e969675977040564d5d3e8516efd8246327",
-  "full_bytes": 2715016,
-  "lite_bytes": 919602,
+  "source_sha256": "12961985e97f6bce3dded4fbf0e6c1b6aa87280ef697e905d525c13ab8f08557",
+  "full_bytes": 2720162,
+  "lite_bytes": 924748,
   "startup_modules": [
     "p",
     "A",
@@ -78,7 +78,7 @@
   ],
   "native_count": 36,
   "protected_modules": {
-    "K": "8f778e80831ec6f6533bd135205f174ddd2051edb1b42661b966eb134d2e788f",
+    "K": "8ab96682c9182cca017e40c8723f4fce29e2ea70e11bf8b34b725d3b53694928",
     "N": "041cff46213ba969acd8e4e7d438a3ef3e3ba6cd29c1fd313ae700e7544e5e24",
     "F": "d858c8544371040b64a270d97ffcdaf4c46fd4e6ae0e602da34b144e2b6e4f90",
     "G": "ce82b1b2efd978ae79497c628524e655a8f13077cf2731503cbbac8f92adc457",
@@ -88,5 +88,5 @@
     "L": "185868fb863f904e66eaf634e998a35bf7a56f1dd03aa8afdc27de3151be935d",
     "M": "7019f4775dd3168219c8b654f960938b8a03ce5ad98d630ad3785816205d6c91"
   },
-  "output_sha256": "730b9effb51c5d442f7ef15713904dd596f850ec843555c4b776d391de66a722"
+  "output_sha256": "2c2f5932334dfa0912571dfe38d2d1c6c290a11ebfa660b2e26a94ebd91c6263"
 }

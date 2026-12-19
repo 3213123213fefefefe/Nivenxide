@@ -62,3 +62,5 @@ LUAU_BIN=/caminho/luau LUAU_AST=/caminho/luau-ast python3 -m unittest discover -
 ```
 
 `manifest.json` registra os hashes da origem, do resultado e dos módulos preservados. Os testes executam funções Luau com serviços simulados, incluindo persistência, retomada, anti-AFK, economia gráfica e o force reset. A compilação e esses testes não substituem o teste em jogo com o executor, ping e número de contas reais.
+
+A correção de 19/12/2026 mantém sustentação entre os pontos do túnel de Khei e repete o ponto pendente após rollback, inclusive com 3D desligado. O módulo de progressão é o mesmo da versão normal; 325 testes automatizados passaram. Validação física no Roblox permanece pendente.

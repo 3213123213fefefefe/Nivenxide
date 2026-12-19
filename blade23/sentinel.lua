@@ -35915,7 +35915,10 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           if a377 then
             fn499(Character47)
           end
-          local connectResult6 = v967.RenderStepped:Connect(__NATIVE[106](sResult7, LocalPlayer21, a377))
+          local travel=__L3.kheiTravel
+          local supported=travel and travel.character==Character47 and travel.alive()
+          local movementSignal=supported and v967.Heartbeat or v967.RenderStepped
+          local connectResult6 = movementSignal:Connect(__NATIVE[106](sResult7, LocalPlayer21, a377))
           local v1058 = a2235 or (__L3.bladeEnabled() and __L3.bladeValue("BladeSpeed",100)) or Options8.TrinketBotSpeed and Options8.TrinketBotSpeed.Value or 100
           local fn651 = function(a1759)
             local v1060 = LocalPlayer21.Character and LocalPlayer21.Character:FindFirstChild("HumanoidRootPart")
@@ -35958,8 +35961,15 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             fn651(v1059.Position + (Position6 - v1059.Position).Unit * 1400)
           end
           if Humanoid11 and not a377 then
-            Humanoid11:SetStateEnabled(5, true)
-            Humanoid11:ChangeState(5)
+            local travel=__L3.kheiTravel
+            if travel and travel.character==Character47 and travel.alive() then
+              Humanoid11:SetStateEnabled(5,false)
+              v1056.AssemblyLinearVelocity=Vector3.zero
+              v1056.AssemblyAngularVelocity=Vector3.zero
+            else
+              Humanoid11:SetStateEnabled(5, true)
+              Humanoid11:ChangeState(5)
+            end
           end
           connectResult6:Disconnect()
           sResult7.clearVeil()
@@ -40908,6 +40918,85 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           Vector3.new(-255, 302, 1634),
           Vector3.new(-241, 505, 1618),
         }
+        __L3.kheiTravelBegin=function()
+          local character=LocalPlayer21.Character
+          local existing=__L3.kheiTravel
+          if existing and existing.character==character and existing.alive() then return existing end
+          if existing then existing.close() end
+          local root=character and character:FindFirstChild("HumanoidRootPart")
+          local hum=character and character:FindFirstChildOfClass("Humanoid")
+          if not tbl303[1] or not root or not hum or hum.Health<=0 then return nil end
+          local travel={character=character,root=root,index=1,retries=0,parts={}}
+          local freefall=hum:GetStateEnabled(Enum.HumanoidStateType.Freefall)
+          local support=Instance.new("BodyVelocity")
+          support.Name="BladeKheiTravelSupport"
+          support.MaxForce=Vector3.new(0,math.huge,0)
+          support.Velocity=Vector3.zero;support.P=10000
+          travel.alive=function()
+            return not travel.closed and tbl303[1] and LocalPlayer21.Character==character
+              and root.Parent~=nil and hum.Parent~=nil and hum.Health>0
+          end
+          travel.close=function()
+            if travel.closed then return end
+            travel.closed=true
+            if travel.connection then travel.connection:Disconnect() end
+            if travel.added then travel.added:Disconnect() end
+            support:Destroy()
+            for part,collidable in travel.parts do
+              if part.Parent then part.CanCollide=collidable end
+            end
+            table.clear(travel.parts)
+            if root.Parent then root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero end
+            if hum.Parent then hum:SetStateEnabled(Enum.HumanoidStateType.Freefall,freefall) end
+            if __L3.kheiTravel==travel then __L3.kheiTravel=nil end
+          end
+          local function track(part)
+            if part:IsA("BasePart") then travel.parts[part]=part.CanCollide;part.CanCollide=false end
+          end
+          for _,part in character:GetDescendants() do track(part) end
+          travel.added=character.DescendantAdded:Connect(track)
+          support.Parent=root
+          root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+          hum:SetStateEnabled(Enum.HumanoidStateType.Freefall,false)
+          hum:ChangeState(Enum.HumanoidStateType.Physics)
+          travel.connection=v967.Heartbeat:Connect(function()
+            if not travel.alive() then travel.close();return end
+            hum:SetStateEnabled(Enum.HumanoidStateType.Freefall,false)
+            for part in travel.parts do if part.Parent then part.CanCollide=false end end
+            -- A completed/cancelled tween must not leave accumulated downward velocity.
+            if not tbl307.tween then root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero end
+          end)
+          __L3.kheiTravel=travel
+          newResult61.kheiTravel=travel.close
+          return travel
+        end
+        __L3.kheiWalkTrainer=function()
+          local travel=__L3.kheiTravelBegin()
+          if not travel then return false end
+          -- Only this live character owns the cursor; disk checkpoints never skip the tunnel.
+          v1010=nil;qResult3.remove("prog_pathpoint")
+          while travel.alive() and travel.index<=#__L3.tbl332 do
+            local index=travel.index
+            local point=__L3.tbl332[index]
+            if __L3.progStatusLabel then __L3.progStatusLabel:SetText(("Khei: tunel %d/%d"):format(index,#__L3.tbl332)) end
+            fn539()
+            if not travel.alive() then return false end
+            v1013(point)
+            if not travel.alive() then return false end
+            task.wait(0.15)
+            if not travel.alive() then return false end
+            if (travel.root.Position-point).Magnitude>8 then
+              travel.retries+=1
+              fn534("Khei: ponto %d/%d nao confirmado; mantendo sustentacao e repetindo (tentativa %d)",index,#__L3.tbl332,travel.retries)
+              if __L3.progStatusLabel then __L3.progStatusLabel:SetText("Khei: corrigindo chegada ao ponto "..index) end
+              task.wait(0.3)
+              return false
+            end
+            travel.index+=1;travel.retries=0
+          end
+          -- Keep support during Valter/mirror confirmation; reset, Stop and Unload release it.
+          return travel.alive() and travel.index>#__L3.tbl332
+        end
         __L3.fn643 = function(a1821)
           local NPCs8 = v966:FindFirstChild("NPCs")
           if not NPCs8 then
@@ -41208,33 +41297,36 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             fn534("Khei: stopped right after the spire, before the Valter leg")
             return
           end
-          task.wait(2)
-          if not near(__L3.vector319, 150) then
-            fn534("Khei: not at the spire exit yet, waiting for the respawn to settle")
-            local num386 = tick() + num281
-            while true do
-              if not (tbl303[1] and tick() < num386 and not near(__L3.vector319, 150)) then
-                break
+          local travel=__L3.kheiTravel
+          if not (travel and travel.alive()) then
+            task.wait(2)
+            if not near(__L3.vector319, 150) then
+              fn534("Khei: not at the spire exit yet, waiting for the respawn to settle")
+              local num386 = tick() + num281
+              while true do
+                if not (tbl303[1] and tick() < num386 and not near(__L3.vector319, 150)) then
+                  break
+                end
+                task.wait(1)
               end
-              task.wait(1)
+            end
+            if tbl303[1] and not near(__L3.vector319, 150) then
+              fn534("Khei: still away from the spire exit - teleporting back rather than stopping the run")
+              __L3.fn634(__L3.vector319)
+              task.wait(2)
+            end
+            if not tbl303[1] then
+              fn534("Khei: stopped while returning to the spire exit")
+              return
+            end
+            if not near(__L3.vector319,150) then
+              fn534("Khei: aguardando o spawn de saida antes do tunel")
+              task.wait(0.5);return
             end
           end
-          if tbl303[1] and not near(__L3.vector319, 150) then
-            fn534("Khei: still away from the spire exit - teleporting back rather than stopping the run")
-            __L3.fn634(__L3.vector319)
-            task.wait(2)
-          end
-          if not tbl303[1] then
-            fn534("Khei: stopped while returning to the spire exit")
-            return
-          end
-          if not near(__L3.vector319,150) then
-            fn534("Khei: aguardando o spawn de saida antes do tunel")
-            task.wait(0.5);return
-          end
-          if not fn580(__L3.tbl332,true) then
-            fn534("Khei: caminho interrompido; retomando pela entrada do tunel")
-            task.wait(0.5);return
+          while tbl303[1] and not __L3.kheiWalkTrainer() do
+            if not (__L3.kheiTravel and __L3.kheiTravel.alive()) then return end
+            task.wait(0.2)
           end
           if not tbl303[1] then
             fn534("Khei: stopped while pathing to Valter")

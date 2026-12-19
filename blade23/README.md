@@ -38,6 +38,14 @@ O leaderboard conserva as funções anteriores e inicializa mesmo sem as APIs de
 
 Validação: 319 testes automatizados, com simulações Luau das funções reais, e compilação dos dois runtimes. Interface, física e comportamento do executor ainda precisam de validação dentro do Roblox.
 
+## Sustentação no caminho de Khei (19/12/2026)
+
+O deslocamento até Valter mantém uma sustentação vertical própria durante os tweens, as verificações de chegada e as esperas entre pontos. O fim de um tween nesse trecho não reativa Freefall. A atualização usa Heartbeat, inclusive com 3D desligado. Se um ponto ficar a mais de 8 studs após a confirmação, ele é repetido sem abandonar a sustentação nem entrar na espera de retorno ao spawn. O cursor pertence ao personagem atual; um respawn inicia novamente o percurso completo, sem aproveitar um checkpoint antigo. A interface mostra o ponto do túnel e as correções de chegada.
+
+A sustentação permanece durante a conversa com Valter/espelho e é liberada ao trocar/morrer o personagem, parar o bot ou executar Unload. A limpeza restaura colisões e o estado anterior de Freefall. As outras rotas mantêm sua limpeza de movimento anterior.
+
+Validação: 325 testes automatizados e compilação Luau das versões normal e Lite. Os testes novos cobrem espera entre tweens, repetição do ponto após rollback, parada/respawn, restauração das colisões e ausência de acúmulo de conexões. A física real do Roblox ainda precisa de teste no executor.
+
 ## Contas Blade / Sigil
 
 Configure tudo antes de iniciar:
