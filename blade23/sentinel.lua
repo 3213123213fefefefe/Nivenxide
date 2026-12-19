@@ -40926,7 +40926,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           local root=character and character:FindFirstChild("HumanoidRootPart")
           local hum=character and character:FindFirstChildOfClass("Humanoid")
           if not tbl303[1] or not root or not hum or hum.Health<=0 then return nil end
-          local travel={character=character,root=root,index=1,retries=0,parts={}}
+          local travel={character=character,root=root,index=1,retries=0,parts={},wasAnchored=root.Anchored}
           local freefall=hum:GetStateEnabled(Enum.HumanoidStateType.Freefall)
           local support=Instance.new("BodyVelocity")
           support.Name="BladeKheiTravelSupport"
@@ -40942,6 +40942,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             if travel.connection then travel.connection:Disconnect() end
             if travel.added then travel.added:Disconnect() end
             support:Destroy()
+            if travel.pin and root.Parent then root.Anchored=travel.wasAnchored end
+            travel.pin=nil
             for part,collidable in travel.parts do
               if part.Parent then part.CanCollide=collidable end
             end
@@ -40962,6 +40964,7 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           travel.connection=v967.Heartbeat:Connect(function()
             if not travel.alive() then travel.close();return end
             hum:SetStateEnabled(Enum.HumanoidStateType.Freefall,false)
+            if travel.pin then root.Anchored=true;root.CFrame=travel.pin end
             for part in travel.parts do if part.Parent then part.CanCollide=false end end
             -- A completed/cancelled tween must not leave accumulated downward velocity.
             if not tbl307.tween then root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero end
@@ -40996,6 +40999,41 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
           end
           -- Keep support during Valter/mirror confirmation; reset, Stop and Unload release it.
           return travel.alive() and travel.index>#__L3.tbl332
+        end
+        __L3.kheiTrainerRetry=function(position)
+          local travel=__L3.kheiTravel
+          if not travel or not travel.alive() then return nil end
+          travel.pin=travel.root.CFrame
+          travel.root.Anchored=true
+          local attempt=0
+          local ok,result=pcall(function()
+            while travel.alive() do
+              local title=fn496()
+              if title~="" then return title end
+              attempt+=1
+              if __L3.progStatusLabel then __L3.progStatusLabel:SetText("Khei: Valter e espelho | tentativa "..attempt) end
+              local talked,why=pcall(fn588,"Valter",position,__L3.tbl331)
+              if not talked then fn534("Khei: dialogo pendente: %s",tostring(why)) end
+              if not travel.alive() then return nil end
+              title=fn496()
+              if title~="" then return title end
+              local touched,whyMirror=pcall(__L3.fn644)
+              if not touched then fn534("Khei: espelho pendente: %s",tostring(whyMirror)) end
+              -- Re-run both steps after a missed/contested mirror interaction; never infer success from touch alone.
+              local deadline=os.clock()+4+math.random()*2
+              repeat
+                if not travel.alive() then return nil end
+                title=fn496()
+                if title~="" then return title end
+                task.wait(0.25)
+              until os.clock()>=deadline
+            end
+            return nil
+          end)
+          travel.pin=nil
+          if travel.root.Parent then travel.root.Anchored=travel.wasAnchored end
+          if not ok then error(result) end
+          return result
         end
         __L3.fn643 = function(a1821)
           local NPCs8 = v966:FindFirstChild("NPCs")
@@ -41342,57 +41380,8 @@ if not ran then getgenv().SENTINEL_RESUMED_FROM_HOP = nil; warn("[blade 23] Reto
             end
             return
           end
-          local Position8 = v1288.Position
-          local res245 = fn588("Valter", Position8, __L3.tbl331)
-          if not tbl303[1] then
-            fn534("Khei: stopped after talking to Valter")
-            return
-          end
-          if not res245 then
-            fn534("Khei: Valter took none of the dialogue, running it once more before the mirror")
-            task.wait(1.5)
-            fn588("Valter", Position8, __L3.tbl331)
-            if not tbl303[1] then
-              return
-            end
-          end
-          if not __L3.fn644() then
-            __L2.fn521("Khei: could not touch the mirror, stopping")
-            if v1009 then
-              v1009()
-            end
-            return
-          end
-          task.wait(3)
-          if not tbl303[1] then
-            fn534("Khei: stopped after touching the mirror")
-            return
-          end
-          local res246 = fn496()
-          for i76 = 1, __L3.num324 do
-            if res246 ~= "" or not tbl303[1] then
-              break
-            end
-            fn534("Khei: no uber title after the mirror, talking to Valter again (%d/%d)", i76, __L3.num324)
-            fn588("Valter", Position8, __L3.tbl331)
-            local num387 = tick() + __L3.num325
-            while true do
-              if not (tbl303[1] and res246 == "" and tick() < num387) then
-                break
-              end
-              task.wait(0.5)
-              res246 = fn496()
-            end
-          end
-          if not tbl303[1] then
-            fn534("Khei: stopped while waiting on the uber title")
-            return
-          end
-          if res246=="" then
-            __L2.fn521("Khei: no uber title, stopping")
-            if v1009 then v1009() end
-            return
-          end
+          local res246=__L3.kheiTrainerRetry(v1288.Position)
+          if not res246 or not tbl303[1] then return end
           __L3.kheiFinish(res246)
         end
         __L3.fn647 = function()
